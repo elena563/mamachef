@@ -45,26 +45,22 @@ INGREDIENT_GLOSSARY = {
     "farro": ("Farro", False),
 }
 
+FOOD_CATEGORIES = {"noun.food", "noun.plant", "noun.substance"}
+
 
 def validate_new_ingredient(name):
     formatted_name = name.lower().strip().replace(" ", "_")
-    synsets = wn.synsets(formatted_name, pos=wn.NOUN)
-    if not synsets:
+    if not formatted_name:
         return False
 
-    food_categories = {"noun.food", "noun.plant", "noun.substance"}
+    tokens = formatted_name.split("_")
+    # compound ingredients are valid if any of the tokens is a food
+    candidates = list(dict.fromkeys([formatted_name] + tokens[::-1]))
 
-    for synset in synsets:
-        synset_word = synset.name().split(".")[0]
-        if synset_word == formatted_name and synset.lexname() in food_categories:
-            return True  # exact match
-
-    primary_synset = synsets[0]
-    if primary_synset.lexname() in food_categories:
-        lemma_names = [lemma.name() for lemma in primary_synset.lemmas()]
-        if formatted_name in lemma_names or formatted_name.replace("_", " ") in lemma_names:
-            return True  # match with lemma names
-
+    for term in candidates:
+        for synset in wn.synsets(term, pos=wn.NOUN):
+            if synset.lexname() in FOOD_CATEGORIES:
+                return True
     return False
 
 
@@ -166,6 +162,10 @@ def _resolve_ingredient(name, lang):
         return None, f"Not supported language: {lang}"
 
     if lang == "it":
+        existing = Ingredient.objects.filter(name_it__iexact=name.strip()).first()
+        if existing:
+            return existing, None
+
         name_en = translate_text(name, "it", "en")
         if not name_en:
             return None, "Translation service unavailable. Please try again."

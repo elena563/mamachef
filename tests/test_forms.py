@@ -155,7 +155,7 @@ class SaveDynamicFieldsTest(KitchenTestCase):
 
     def test_save_list_items(self):
         data = {
-            "item": ["Sugar", "Whey Flour"],
+            "item": ["Sugar", "Bottle"],
             "quantity": ["1", "2"],
             "unit": ["kg", "kg"],
             "bought": [False, False],
@@ -166,7 +166,7 @@ class SaveDynamicFieldsTest(KitchenTestCase):
         self.assertTrue(result)
         self.assertEqual(self.shopping_list.items.count(), 2)
         self.assertEqual(self.shopping_list.items.first().ingredient.name, "Sugar")
-        self.assertEqual(self.shopping_list.items.last().custom_name, "Whey Flour")
+        self.assertEqual(self.shopping_list.items.last().custom_name, "Bottle")
 
 
 class RecipeImageCompressionTest(TestCase, ImageMixin):

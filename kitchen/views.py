@@ -242,13 +242,14 @@ class RecipeCreateView(RecipeFormView, CreateView):
 
         form.instance.author = self.request.user
         response = super().form_valid(form)
-        self.apply_recipe_translations(self.object, form, lang)
-        self.object.save()
 
         if not save_dynamic_fields(self.request, self.object, lang):
             self.object.delete()
             self.object = None  # Reset the object to avoid redirecting to a deleted recipe
             return self.form_invalid(form)
+
+        self.apply_recipe_translations(self.object, form, lang)
+        self.object.save()
         return response
 
 
