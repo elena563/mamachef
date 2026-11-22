@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load static i18n %}
+{% load static i18n l10n %}
 {% block title %}
   {% if object %}
     {% trans 'Edit Recipe' %}
@@ -36,21 +36,21 @@
       <div class="flex flex-col gap-4 mb-4">
         <c-form-field :field="form.image_asset"
                       :current_url="image_asset_url"
-                      label="Image" />
-        <c-form-field :field="form.image_url" label="Image URL" />
+                      label="{% trans 'Image' %}" />
+        <c-form-field :field="form.image_url" label="{% trans 'Image URL' %}" />
       </div>
-      <c-form-field :field="form.name" label="Recipe Name" />
-      <c-form-field :field="form.description" label="Description" />
-      <c-form-field :field="form.notes" label="Notes" />
+      <c-form-field :field="form.name" label="{% trans 'Recipe Name' %}" />
+      <c-form-field :field="form.description" label="{% trans 'Description' %}" />
+      <c-form-field :field="form.notes" label="{% trans 'Notes' %}" />
       <div class="flex flex-col md:flex-row gap-4 items-start [&>*]:flex-1">
-        <c-form-field :field="form.difficulty" label="Difficulty" />
-        <c-form-field :field="form.cooking_method" label="Cooking Method" />
+        <c-form-field :field="form.difficulty" label="{% trans 'Difficulty' %}" />
+        <c-form-field :field="form.cooking_method" label="{% trans 'Cooking Method' %}" />
       </div>
       <div class="flex flex-col md:flex-row gap-4 [&>*]:flex-1">
-        <c-form-field :field="form.preparation_time" label="Preparation Time" />
-        <c-form-field :field="form.servings" label="Servings" />
+        <c-form-field :field="form.preparation_time" label="{% trans 'Preparation Time' %}" />
+        <c-form-field :field="form.servings" label="{% trans 'Servings' %}" />
       </div>
-      <c-form-field :field="form.category" label="Category" />
+      <c-form-field :field="form.category" label="{% trans 'Category' %}" />
       <hr class="my-6 border-dashed border-2 border-navy-mama">
       <div id="ingredients-container">
         <h5 class="text-xl font-semibold my-6">{% trans 'Ingredients' %}</h5>
@@ -60,7 +60,7 @@
               <c-form-field type="text"
                             name="ingredient"
                             value="{{ ingredient.ingredient.name }}" />
-              <c-form-field type="number" name="quantity" value="{{ ingredient.quantity }}" />
+              <c-form-field type="number" name="quantity" value="{{ ingredient.quantity|unlocalize }}" />
               <c-form-field type="select"
                             name="unit"
                             :choices="unit_choices"

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-12 16:30+0100\n"
+"POT-Creation-Date: 2026-11-22 10:41+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,22 +18,22 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: .\static\js\guided_mode.js:12 .\static\js\guided_mode.js:26
+#: .\static\js\guided_mode.js:11 .\static\js\guided_mode.js:23
 msgid "Next: Step %(number)s"
 msgstr "Prossimo: Step %(number)s"
 
-#: .\static\js\guided_mode.js:16
+#: .\static\js\guided_mode.js:13
 msgid "This is the last step!"
 msgstr "Questo è l'ultimo step!"
 
-#: .\static\js\guided_mode.js:18
+#: .\static\js\guided_mode.js:15
 msgid "Step %(current)s of %(total)s"
 msgstr "Step %(current)s di %(total)s"
 
-#: .\static\js\guided_mode.js:27
+#: .\static\js\guided_mode.js:24
 msgid "Last Step"
 msgstr "Ultimo Step"
 
-#: .\static\js\guided_mode.js:68
+#: .\static\js\guided_mode.js:65
 msgid "Finish Recipe"
 msgstr "Finisci la Ricetta"

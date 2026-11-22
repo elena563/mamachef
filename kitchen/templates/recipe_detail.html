@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n l10n %}
 
 {% block title %}{{ recipe.name }} - MamaChef{% endblock %}
 
@@ -193,7 +193,7 @@ if (servingsBtn) {
           {% for qi in ingredients %}
           {
             id: {{ qi.id }},
-            quantity: {{ qi.quantity|default:"null" }},
+            quantity: {{ qi.quantity|default:"null"|unlocalize }},
             unit: "{{ qi.unit }}",
             name: "{{ qi.ingredient.name }}"
           }{% if not forloop.last %},{% endif %}

@@ -1,5 +1,5 @@
 {% extends 'base.html' %}
-{% load static i18n %}
+{% load static i18n l10n %}
 
 {% block title %}
   {% if shopping_list.name %}
@@ -82,7 +82,7 @@
                     {{ item.custom_name }}
                   {% endif %}
                   " />
-                  <c-form-field type="number" name="quantity" value="{{ item.quantity }}" />
+                  <c-form-field type="number" name="quantity" value="{{ item.quantity|unlocalize }}" />
                   <c-form-field type="select"
                                 name="unit"
                                 :choices="unit_choices"

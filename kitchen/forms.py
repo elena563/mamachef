@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth.models import User
+from django.utils.translation import gettext_lazy as _
 
 from functions.image_helpers import compress_image
 
@@ -26,20 +27,20 @@ class RecipeForm(forms.ModelForm):
             "notes": forms.Textarea(attrs={"rows": 3}),
         }
         labels = {
-            "image_asset": "Image",
-            "image_url": "Image URL",
-            "name": "Recipe Name",
-            "description": "Description",
-            "notes": "Notes",
-            "difficulty": "Difficulty",
-            "cooking_method": "Cooking Method",
-            "preparation_time": "Preparation Time (minutes)",
-            "servings": "Servings",
-            "category": "Category",
+            "image_asset": _("Image"),
+            "image_url": _("Image URL"),
+            "name": _("Recipe Name"),
+            "description": _("Description"),
+            "notes": _("Notes"),
+            "difficulty": _("Difficulty"),
+            "cooking_method": _("Cooking Method"),
+            "preparation_time": _("Preparation Time (minutes)"),
+            "servings": _("Servings"),
+            "category": _("Category"),
         }
         help_texts = {
-            "preparation_time": "Enter the time in minutes",
-            "image_url": "Provide an image file or an image URL",
+            "preparation_time": _("Enter the time in minutes"),
+            "image_url": _("Provide an image file or an image URL"),
         }
 
     def clean(self):
@@ -48,7 +49,7 @@ class RecipeForm(forms.ModelForm):
         image_url = cleaned_data.get("image_url")
 
         if image_asset and image_url:
-            raise forms.ValidationError("Provide either an image file or an image URL, not both.")
+            raise forms.ValidationError(_("Provide either an image file or an image URL, not both."))
 
         return cleaned_data
 

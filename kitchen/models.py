@@ -12,6 +12,7 @@ from django.core.validators import (
 )
 from django.db import models
 from django.db.models.functions import Lower
+from django.utils.translation import gettext_lazy as _
 
 from .variables import (
     COOKING_METHOD_CHOICES,
@@ -26,15 +27,15 @@ def validate_image_url(value):
     URLValidator(schemes=["http", "https"])(value)
     host = urlparse(value).hostname
     if not host:
-        raise ValidationError("The image URL does not include a valid host.")
+        raise ValidationError(_("The image URL does not include a valid host."))
     try:
         ip = ipaddress.ip_address(host)
     except ValueError:
         ip = None
     if ip and (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast):
-        raise ValidationError("The image URL must point to a public host.")
+        raise ValidationError(_("The image URL must point to a public host."))
     if host == "localhost":
-        raise ValidationError("The image URL must point to a public host.")
+        raise ValidationError(_("The image URL must point to a public host."))
 
 
 class UserProfile(models.Model):
@@ -42,27 +43,27 @@ class UserProfile(models.Model):
         User,
         on_delete=models.CASCADE,
         related_name="profile",
-        help_text="The user that this profile belongs to",
+        help_text=_("The user that this profile belongs to"),
     )
     bio = models.TextField(
         validators=[MaxLengthValidator(700)],
         null=True,
         blank=True,
         verbose_name="Bio",
-        help_text="A brief biography of the user (optional)",
+        help_text=_("A brief biography of the user (optional)"),
     )
     profile_picture = models.ImageField(
         upload_to="profile_pictures/",
         null=True,
         blank=True,
         verbose_name="Profile Picture",
-        help_text="A profile picture for the user (optional)",
+        help_text=_("A profile picture for the user (optional)"),
     )
     favorite_recipes = models.ManyToManyField(
         "Recipe",
         related_name="favorited_by",
         blank=True,
-        help_text="The recipes that the user has marked as favorites",
+        help_text=_("The recipes that the user has marked as favorites"),
     )
 
     def __str__(self):
@@ -71,40 +72,40 @@ class UserProfile(models.Model):
 
 class Recipe(models.Model):
     id = models.AutoField(primary_key=True)
-    name = models.CharField(max_length=255, help_text="The name of the recipe")
+    name = models.CharField(max_length=255, help_text=_("The name of the recipe"))
     description = models.TextField(
         validators=[MaxLengthValidator(1500)],
         null=True,
         blank=True,
         verbose_name="Description",
-        help_text="A brief description of the recipe",
+        help_text=_("A brief description of the recipe"),
     )
     notes = models.TextField(
         validators=[MaxLengthValidator(1500)],
         null=True,
         blank=True,
         verbose_name="Notes",
-        help_text="Additional notes or tips for the recipe (optional)",
+        help_text=_("Additional notes or tips for the recipe (optional)"),
     )
     difficulty = models.CharField(
         max_length=50,
         choices=DIFFICULTY_CHOICES,
         verbose_name="Difficulty Level",
-        help_text="The difficulty level of the recipe (e.g., Easy, Medium, Hard)",
+        help_text=_("The difficulty level of the recipe (e.g., Easy, Medium, Hard)"),
     )
     preparation_time = models.IntegerField(
         validators=[MinValueValidator(0), MaxValueValidator(1440)],
         null=True,
         blank=True,
         verbose_name="Preparation Time (minutes)",
-        help_text="The time required to prepare the recipe in minutes",
+        help_text=_("The time required to prepare the recipe in minutes"),
     )
     servings = models.IntegerField(
         validators=[MinValueValidator(1), MaxValueValidator(100)],
         null=True,
         blank=True,
         verbose_name="Servings",
-        help_text="The number of servings the recipe makes",
+        help_text=_("The number of servings the recipe makes"),
     )
     author = models.ForeignKey(
         User,
@@ -112,7 +113,7 @@ class Recipe(models.Model):
         blank=True,
         on_delete=models.SET_NULL,
         related_name="recipes",
-        help_text="The user who created the recipe",
+        help_text=_("The user who created the recipe"),
     )
     cooking_method = models.CharField(
         max_length=50,
@@ -120,13 +121,13 @@ class Recipe(models.Model):
         null=True,
         blank=True,
         verbose_name="Cooking Method",
-        help_text="The cooking method used for the recipe (e.g., Baked, Stovetop, Microwaved, No Cook)",
+        help_text=_("The cooking method used for the recipe (e.g., Baked, Stovetop, Microwaved, No Cook)"),
     )
     category = models.CharField(
         max_length=50,
         choices=RECIPE_CATEGORY_CHOICES,
         verbose_name="Category",
-        help_text="The category of the recipe (e.g., Beef, Chicken, Dessert)",
+        help_text=_("The category of the recipe (e.g., Beef, Chicken, Dessert)"),
     )
     image_asset = models.ImageField(
         upload_to="dishes/",
@@ -139,10 +140,10 @@ class Recipe(models.Model):
         blank=True,
         verbose_name="Image URL",
         validators=[validate_image_url],
-        help_text="A URL to an image of the finished dish (optional)",
+        help_text=_("A URL to an image of the finished dish (optional)"),
     )
     created_at = models.DateTimeField(
-        auto_now_add=True, help_text="The date and time when the recipe was created"
+        auto_now_add=True, help_text=_("The date and time when the recipe was created")
     )
 
     @property
@@ -157,10 +158,10 @@ class Recipe(models.Model):
 
 class Ingredient(models.Model):
     id = models.AutoField(primary_key=True)
-    name = models.CharField(max_length=255, help_text="The name of the ingredient")
+    name = models.CharField(max_length=255, help_text=_("The name of the ingredient"))
     countable = models.BooleanField(
         default=True,
-        help_text="Whether the ingredient is countable (e.g., 2 eggs) or uncountable (e.g., 200g flour)",
+        help_text=_("Whether the ingredient is countable (e.g., 2 eggs) or uncountable (e.g., 200g flour)"),
     )
 
     def __str__(self):
