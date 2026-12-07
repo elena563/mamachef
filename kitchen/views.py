@@ -10,6 +10,7 @@ from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 from django.views.generic.edit import CreateView, UpdateView
 
@@ -30,7 +31,29 @@ from .models import (
     ShoppingListItem,
     UserProfile,
 )
-from .variables import UNIT_CHOICES, UNIT_LIST_CHOICES
+from .variables import (
+    COOKING_METHOD_CHOICES,
+    DIFFICULTY_CHOICES,
+    RECIPE_CATEGORY_CHOICES,
+    UNIT_CHOICES,
+    UNIT_LIST_CHOICES,
+)
+
+difficulty_levels = [{"value": "all", "label": _("All difficulties")}] + [
+    {"value": value, "label": label} for value, label in DIFFICULTY_CHOICES
+]
+cooking_method_choices = [{"value": "all", "label": _("All cooking methods")}] + [
+    {"value": value, "label": label} for value, label in COOKING_METHOD_CHOICES
+]
+category_choices = [{"value": "all", "label": _("All categories")}] + [
+    {"value": value, "label": label} for value, label in RECIPE_CATEGORY_CHOICES
+]
+preparation_time_ranges = [
+    {"value": "all", "label": _("All preparation times")},
+    {"value": "lt30", "label": _("Less than 30 minutes")},
+    {"value": "30-60", "label": _("30-60 minutes")},
+    {"value": "gt60", "label": _("More than 60 minutes")},
+]
 
 # pages
 
@@ -58,10 +81,10 @@ def recipes(request):
 
     search_query = request.GET.get("q", "").strip()
     ingredients = [i.strip() for i in request.GET.getlist("ingredients") if i.strip()]
-    difficulty = [d for d in request.GET.getlist("difficulty") if d != "All difficulties"]
     preparation_time = request.GET.get("preparation_time")
-    cooking_method = [c for c in request.GET.getlist("cooking_method") if c != "All cooking methods"]
-    category = [c for c in request.GET.getlist("category") if c != "All categories"]
+    difficulty = [d for d in request.GET.getlist("difficulty") if d and d != "all"]
+    cooking_method = [c for c in request.GET.getlist("cooking_method") if c and c != "all"]
+    category = [c for c in request.GET.getlist("category") if c and c != "all"]
 
     recipes = filter_recipes(
         recipes,
@@ -73,20 +96,6 @@ def recipes(request):
         category,
     )
 
-    difficulty_levels = ["All difficulties"] + list(
-        Recipe.objects.values_list("difficulty", flat=True).distinct()
-    )
-    cooking_method_choices = ["All cooking methods"] + list(
-        Recipe.objects.values_list("cooking_method", flat=True).distinct()
-    )
-    preparation_time_ranges = [
-        "All preparation times",
-        "less than 30 minutes",
-        "30-60 minutes",
-        "more than 60 minutes",
-    ]
-    category_choices = ["All categories"] + list(Recipe.objects.values_list("category", flat=True).distinct())
-
     return render(
         request,
         "recipes.html",
@@ -97,10 +106,10 @@ def recipes(request):
             "cooking_method_choices": cooking_method_choices,
             "preparation_time_ranges": preparation_time_ranges,
             "category_choices": category_choices,
-            "selected_difficulty": request.GET.get("difficulty", "All difficulties"),
-            "selected_cooking_method": request.GET.get("cooking_method", "All cooking methods"),
-            "selected_preparation_time": request.GET.get("preparation_time", "All preparation times"),
-            "selected_category": request.GET.get("category", "All categories"),
+            "selected_difficulty": request.GET.get("difficulty", "all"),
+            "selected_cooking_method": request.GET.get("cooking_method", "all"),
+            "selected_preparation_time": request.GET.get("preparation_time", "all"),
+            "selected_category": request.GET.get("category", "all"),
         },
     )
 

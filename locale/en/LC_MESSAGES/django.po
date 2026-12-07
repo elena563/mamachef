@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 10:58+0100\n"
+"POT-Creation-Date: 2026-12-07 18:49+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -377,12 +377,20 @@ msgstr ""
 msgid "Add new Recipe"
 msgstr ""
 
+#: .\kitchen\templates\recipes.html:23
+msgid "Search recipes..."
+msgstr ""
+
 #: .\kitchen\templates\recipes.html:27 .\kitchen\templates\recipes.html:57
 msgid "Search"
 msgstr ""
 
 #: .\kitchen\templates\recipes.html:30
 msgid "Clear"
+msgstr ""
+
+#: .\kitchen\templates\recipes.html:35
+msgid "Add ingredient..."
 msgstr ""
 
 #: .\kitchen\templates\register.html:27
@@ -510,6 +518,34 @@ msgstr ""
 msgid "Breakfast"
 msgstr ""
 
+#: .\kitchen\views.py:36
+msgid "All difficulties"
+msgstr ""
+
+#: .\kitchen\views.py:39
+msgid "All cooking methods"
+msgstr ""
+
+#: .\kitchen\views.py:42
+msgid "All categories"
+msgstr ""
+
+#: .\kitchen\views.py:46
+msgid "All preparation times"
+msgstr ""
+
+#: .\kitchen\views.py:47
+msgid "Less than 30 minutes"
+msgstr ""
+
+#: .\kitchen\views.py:48
+msgid "30-60 minutes"
+msgstr ""
+
+#: .\kitchen\views.py:49
+msgid "More than 60 minutes"
+msgstr ""
+
 #: .\mamachef\settings.py:21
 msgid "Italian"
 msgstr ""
@@ -522,7 +558,11 @@ msgstr ""
 msgid "All recipes are made with love by our community"
 msgstr ""
 
-#: .\templates\cotton\form_field.html:74 .\templates\cotton\form_field.html:134
+#: .\templates\cotton\chip_input.html:12
+msgid "Add"
+msgstr ""
+
+#: .\templates\cotton\form_field.html:77 .\templates\cotton\form_field.html:137
 msgid "Click to change"
 msgstr ""
 

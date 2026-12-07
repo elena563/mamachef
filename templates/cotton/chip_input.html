@@ -1,15 +1,25 @@
-<div class="flex flex-col gap-2">
-  <c-search-bar placeholder="{{ placeholder }}"
-                name="{{ name|default:'search' }}_input"
-                value="">
-  </c-search-bar>
-  <div class='chip-container flex flex-wrap py-2'></div>
+{% load i18n %}
+
+<div class="flex flex-col gap-2 chip-input">
+  <div class="flex gap-2 items-stretch">
+    <div class="flex-1 min-w-0">
+      <c-search-bar placeholder="{{ placeholder }}"
+                    name="{{ name|default:'search' }}_input"
+                    value="">
+      </c-search-bar>
+    </div>
+    <c-button type="button" variant="primary" size="sm" class="add-chip-btn">
+      {% trans 'Add' %}
+    </c-button>
+  </div>
+  <div class='chip-container flex flex-wrap py-2 hidden'></div>
 </div>
+
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         const inputName = "{{ name|default:'search' }}";
         const input = document.querySelector(`input[name="${inputName}_input"]`);
-        const chipContainer = input.parentElement.querySelector('.chip-container');
+        const chipContainer = input.closest('.chip-input').querySelector('.chip-container');
         const form = input.closest('form');
 
         function createChip(value) {
@@ -49,6 +59,16 @@
                     createChip(value);
                     input.value = '';
                 }
+            }
+        });
+
+        const addBtn = input.closest('.chip-input').querySelector('.add-chip-btn');
+        addBtn.addEventListener('click', function() {
+            const value = input.value.trim();
+            if (value) {
+                createChip(value);
+                input.value = '';
+                input.focus();
             }
         });
 

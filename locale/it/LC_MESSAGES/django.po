@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 10:58+0100\n"
+"POT-Creation-Date: 2026-12-07 18:49+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -381,6 +381,10 @@ msgstr "Esplora le nostre deliziose Ricette"
 msgid "Add new Recipe"
 msgstr "Aggiungi nuova Ricetta"
 
+#: .\kitchen\templates\recipes.html:23
+msgid "Search recipes..."
+msgstr "Cerca ricette..."
+
 #: .\kitchen\templates\recipes.html:27 .\kitchen\templates\recipes.html:57
 msgid "Search"
 msgstr "Cerca"
@@ -388,6 +392,10 @@ msgstr "Cerca"
 #: .\kitchen\templates\recipes.html:30
 msgid "Clear"
 msgstr "Cancella"
+
+#: .\kitchen\templates\recipes.html:35
+msgid "Add ingredient..."
+msgstr "Aggiungi ingrediente..."
 
 #: .\kitchen\templates\register.html:27
 msgid "Do you already have an account?"
@@ -514,6 +522,34 @@ msgstr "Pasta"
 msgid "Breakfast"
 msgstr "Colazione"
 
+#: .\kitchen\views.py:36
+msgid "All difficulties"
+msgstr "Tutte le difficoltà"
+
+#: .\kitchen\views.py:39
+msgid "All cooking methods"
+msgstr "Tutte le modalità di cottura"
+
+#: .\kitchen\views.py:42
+msgid "All categories"
+msgstr "Tutte le categorie"
+
+#: .\kitchen\views.py:46
+msgid "All preparation times"
+msgstr "Tutti i tempi di preparazione"
+
+#: .\kitchen\views.py:47
+msgid "Less than 30 minutes"
+msgstr "Meno di 30 minuti"
+
+#: .\kitchen\views.py:48
+msgid "30-60 minutes"
+msgstr "30-60 minuti"
+
+#: .\kitchen\views.py:49
+msgid "More than 60 minutes"
+msgstr "Più di 60 minuti"
+
 #: .\mamachef\settings.py:21
 msgid "Italian"
 msgstr "Italiano"
@@ -526,7 +562,11 @@ msgstr "Inglese"
 msgid "All recipes are made with love by our community"
 msgstr "Tutte le ricette sono fatte con amore dalla nostra comunità"
 
-#: .\templates\cotton\form_field.html:74 .\templates\cotton\form_field.html:134
+#: .\templates\cotton\chip_input.html:12
+msgid "Add"
+msgstr "Aggiungi"
+
+#: .\templates\cotton\form_field.html:77 .\templates\cotton\form_field.html:137
 msgid "Click to change"
 msgstr "Clicca per cambiare"
 

@@ -132,7 +132,6 @@ def parse_steps(instructions):
         steps = [clean_step(s) for s in steps if len(s) > MIN_STEP_LEN]
 
     if len(steps) > 25:
-        print("max steps exceeded")
         steps = steps[:25]
 
     return steps

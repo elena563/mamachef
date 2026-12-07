@@ -165,12 +165,12 @@ def filter_recipes(
     if category:
         recipes = recipes.filter(category__in=category)
 
-    if preparation_time and preparation_time != "All preparation times":
-        if preparation_time == "less than 30 minutes":
+    if preparation_time and preparation_time != "all":
+        if preparation_time == "lt30":
             recipes = recipes.filter(preparation_time__lt=30)
-        elif preparation_time == "30-60 minutes":
+        elif preparation_time == "30-60":
             recipes = recipes.filter(preparation_time__gte=30, preparation_time__lte=60)
-        elif preparation_time == "more than 60 minutes":
+        elif preparation_time == "gt60":
             recipes = recipes.filter(preparation_time__gt=60)
 
     return recipes

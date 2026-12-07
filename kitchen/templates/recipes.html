@@ -20,7 +20,7 @@
         <form method="get" class="mb-6">
           <div class="flex flex-col md:flex-row gap-4 items-start">
             <div class="flex-1 w-full">
-              <c-search-bar placeholder="Search recipes..." name="q" value="{{ search_query }}" />
+              <c-search-bar placeholder="{% trans 'Search recipes...' %}" name="q" value="{{ search_query }}" />
             </div>
             <div class="flex gap-2">
               <c-button type="submit" variant="primary" class="!hidden sm:!block">
@@ -32,7 +32,7 @@
             </div>
           </div>
           <div class='flex flex-col-reverse sm:flex-row w-full gap-4 mt-4 justify-between items-start'>
-            <c-chip-input name="ingredients" placeholder="Add ingredient..." />
+            <c-chip-input name="ingredients" placeholder="{% trans 'Add ingredient...' %}" />
             <div class="flex flex-col sm:flex-row w-full gap-4 mb-0 justify-end">
               <c-form-field type="select"
                             name="difficulty"
