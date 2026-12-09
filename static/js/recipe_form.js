@@ -1,4 +1,4 @@
-export function setupDynamicFields(addSelector, containerId, templateId) {
+export function setupDynamicFields(addSelector, containerId, templateId, prefix = null) {
   const addBtn = document.querySelector(addSelector);
   const container = document.getElementById(containerId);
   const template = document.getElementById(templateId);
@@ -7,17 +7,40 @@ export function setupDynamicFields(addSelector, containerId, templateId) {
 
   addBtn.addEventListener('click', () => {
     const newEl = template.content.firstElementChild.cloneNode(true);
+    if (prefix) {
+      const totalForms = document.getElementById(`id_${prefix}-TOTAL_FORMS`);
+      if (totalForms) {
+        const index = Number.parseInt(totalForms.value, 10);
+        newEl.innerHTML = newEl.innerHTML.replace(/__prefix__/g, index);
+        totalForms.value = index + 1;
+      }
+    }
     container.appendChild(newEl);
     if (templateId === 'ingredient-template') {
-      setupIngredientSuggestions(newEl.querySelector('input[name="ingredient"]'));
+      setupIngredientSuggestions(
+        newEl.querySelector('input[name$="-ingredient_name"], input[name="ingredient"]')
+      );
     }
   });
 
   container.addEventListener('click', (e) => {
-    if (e.target.classList.contains('remove_btn')) {
-      e.target.parentElement.remove(); // recipe
-    } else if (e.target.classList.contains('remove_parent_btn')) {
-      e.target.parentElement.parentElement.remove(); // shopping-list
+    const removeBtn = e.target.closest('.remove_btn, .remove_parent_btn');
+    if (!removeBtn) return;
+
+    let row;
+    if (removeBtn.classList.contains('remove_parent_btn')) {
+      row = removeBtn.parentElement.parentElement; // shopping-list
+    } else {
+      row = removeBtn.closest('.ingredient-row, .step-wrapper') || removeBtn.parentElement; // recipe
+    }
+    if (!row) return;
+
+    const deleteInput = row.querySelector('input[name$="-DELETE"]');
+    if (deleteInput) {
+      deleteInput.checked = true;
+      row.classList.add('hidden');
+    } else {
+      row.remove();
     }
   });
 }
@@ -30,28 +53,50 @@ function swapSteps(step1, step2) {
   temp.remove();
 }
 
-function initializeForm() {
-  setupDynamicFields('.add-ingredient-btn', 'ingredients-container', 'ingredient-template');
-  setupDynamicFields('.add-step-btn', 'steps-container', 'step-template');
+function previousStep(step) {
+  let element = step.previousElementSibling;
+  while (element && (!element.classList.contains('step-wrapper') || element.classList.contains('hidden'))) {
+    element = element.previousElementSibling;
+  }
+  return element;
+}
 
-  const form = document.querySelector('form');
+function nextStep(step) {
+  let element = step.nextElementSibling;
+  while (element && (!element.classList.contains('step-wrapper') || element.classList.contains('hidden'))) {
+    element = element.nextElementSibling;
+  }
+  return element;
+}
+
+function initializeForm() {
+  setupDynamicFields('.add-ingredient-btn', 'ingredients-container', 'ingredient-template', 'ingredients');
+  setupDynamicFields('.add-step-btn', 'steps-container', 'step-template', 'steps');
+
+  const form = document.getElementById('recipe-form') || document.querySelector('form');
   if (form) {
-    form.addEventListener('submit', (e) => {
-      // Assign each step a per-index used_ingredients field and refresh
-      // its value from the checked checkboxes before submitting.
+    form.addEventListener('submit', () => {
+      // Refresh used ingredient names and step order from the current DOM.
       document.querySelectorAll('#steps-container > .step-wrapper').forEach((div, index) => {
-        const hiddenInput = div.querySelector('.used-ingredients-hidden');
-        const checkedBoxes = div.querySelectorAll('input[type="checkbox"]:checked');
+        if (div.classList.contains('hidden')) return;
+
+        const descriptionInput = div.querySelector('textarea');
+        const idInput = div.querySelector('input[name$="-id"]');
+        const isExisting = idInput && idInput.value;
+        const hasDescription = descriptionInput && descriptionInput.value.trim();
+        if (!isExisting && !hasDescription) return;
+
+        const hiddenInput = div.querySelector('input[name$="-used_ingredient_names"]');
+        const checkedBoxes = div.querySelectorAll('.step-ingredient-checkbox:checked');
         const ingredients = Array.from(checkedBoxes)
           .map((cb) => cb.value)
           .filter((v) => v);
         if (hiddenInput) {
           hiddenInput.value = ingredients.join(',');
-          hiddenInput.name = `used_ingredients_${index}`;
         }
-        const orderInput = div.querySelector('input[name="order"]');
+        const orderInput = div.querySelector('input[name$="-order"]');
         if (orderInput) {
-          orderInput.value = index;
+          orderInput.value = index + 1;
         }
       });
     });
@@ -75,31 +120,26 @@ function initializeForm() {
   document.addEventListener('click', (e) => {
     if (e.target.classList.contains('up_btn')) {
       const stepWrapper = e.target.closest('.step-wrapper');
-      const prevStep = stepWrapper?.previousElementSibling;
-      if (prevStep && prevStep.classList.contains('step-wrapper')) {
-        swapSteps(stepWrapper, prevStep);
-      }
+      const previous = stepWrapper && previousStep(stepWrapper);
+      if (previous) swapSteps(stepWrapper, previous);
     } else if (e.target.classList.contains('down_btn')) {
       const stepWrapper = e.target.closest('.step-wrapper');
-      const nextStep = stepWrapper?.nextElementSibling;
-      if (nextStep && nextStep.classList.contains('step-wrapper')) {
-        swapSteps(stepWrapper, nextStep);
-      }
+      const next = stepWrapper && nextStep(stepWrapper);
+      if (next) swapSteps(stepWrapper, next);
     }
   });
 
   document.addEventListener('change', (e) => {
     const checkbox = e.target;
 
-    if (checkbox.type === 'checkbox') {
+    if (checkbox.type === 'checkbox' && checkbox.classList.contains('step-ingredient-checkbox')) {
       const stepWrapper = checkbox.closest('.step-wrapper');
       if (!stepWrapper) return;
 
-      const hiddenInput = stepWrapper.querySelector('.used-ingredients-hidden');
+      const hiddenInput = stepWrapper.querySelector('input[name$="-used_ingredient_names"]');
       if (!hiddenInput) return;
 
-      // Get all checked checkboxes in this step wrapper
-      const checkedBoxes = stepWrapper.querySelectorAll('input[type="checkbox"]:checked');
+      const checkedBoxes = stepWrapper.querySelectorAll('.step-ingredient-checkbox:checked');
       const ingredients = Array.from(checkedBoxes)
         .map((cb) => cb.value)
         .filter((v) => v);
@@ -116,6 +156,8 @@ if (document.readyState === 'loading') {
 }
 
 function setupIngredientSuggestions(inputElement) {
+  if (!inputElement) return;
+
   let timeout = null;
   let suggestionsDiv = null;
 
@@ -186,6 +228,6 @@ function setupIngredientSuggestions(inputElement) {
   );
 }
 
-document.querySelectorAll('input[name="ingredient"]').forEach((input) => {
+document.querySelectorAll('input[name="ingredient"], input[name$="-ingredient_name"]').forEach((input) => {
   setupIngredientSuggestions(input);
 });

@@ -54,41 +54,31 @@
       <hr class="my-6 border-dashed border-2 border-navy-mama">
       <div id="ingredients-container">
         <h5 class="text-xl font-semibold my-6">{% trans 'Ingredients' %}</h5>
-        {% if object %}
-          {% for ingredient in object.ingredients.all %}
-            <div class="flex flex-col md:flex-row gap-4 mb-4">
-              <c-form-field type="text"
-                            name="ingredient"
-                            value="{{ ingredient.ingredient.name }}" />
-              <c-form-field type="number" name="quantity" value="{{ ingredient.quantity|unlocalize }}" />
-              <c-form-field type="select"
-                            name="unit"
-                            :choices="unit_choices"
-                            value="{{ ingredient.unit }}" />
-              <c-button class='remove_btn' type="button" variant="secondary">
-                -
-              </c-button>
-            </div>
-          {% endfor %}
-        {% endif %}
+        {{ ingredient_formset.management_form }}
+        {% for ingredient_form in ingredient_formset %}
+          <div class="ingredient-row flex flex-col md:flex-row gap-4 mb-4">
+            {{ ingredient_form.id }}
+            <c-form-field :field="ingredient_form.ingredient_name" placeholder="flour" />
+            <c-form-field :field="ingredient_form.quantity" placeholder="200" />
+            <c-form-field :field="ingredient_form.unit" />
+            <span class="hidden">{{ ingredient_form.DELETE }}</span>
+            <c-button class='remove_btn' type="button" variant="secondary">
+              -
+            </c-button>
+          </div>
+        {% endfor %}
         <template id="ingredient-template">
-          <div class="flex flex-col md:flex-row gap-4 mb-4">
-            <c-form-field type="text" name="ingredient" placeholder="flour" />
-            <c-form-field type="number" name="quantity" placeholder="200" />
-            <c-form-field type="select" name="unit" :choices="unit_choices" />
+          <div class="ingredient-row flex flex-col md:flex-row gap-4 mb-4">
+            {{ ingredient_formset.empty_form.id }}
+            <c-form-field :field="ingredient_formset.empty_form.ingredient_name" placeholder="flour" />
+            <c-form-field :field="ingredient_formset.empty_form.quantity" placeholder="200" />
+            <c-form-field :field="ingredient_formset.empty_form.unit" />
+            <span class="hidden">{{ ingredient_formset.empty_form.DELETE }}</span>
             <c-button class='remove_btn' type="button" variant="secondary">
               -
             </c-button>
           </div>
         </template>
-        <div class="flex flex-col md:flex-row gap-4 mb-4">
-          <c-form-field type="text" name="ingredient" placeholder="flour" />
-          <c-form-field type="number" name="quantity" placeholder="200" />
-          <c-form-field type="select" name="unit" :choices="unit_choices" />
-          <c-button class='remove_btn' type="button" variant="secondary">
-            -
-          </c-button>
-        </div>
       </div>
       <c-button class='add-ingredient-btn' type="button" variant="secondary">
         +
@@ -96,69 +86,26 @@
       <hr class="my-6 border-dashed border-2 border-navy-mama">
       <div id="steps-container">
         <h5 class="text-xl font-semibold my-6">{% trans 'Steps' %}</h5>
-        {% if object %}
-          {% for step in steps %}
-            <div class="step-wrapper mb-6">
-              <div class="flex flex-wrap gap-2 mb-2">
-                {% for ingredient in object.ingredients.all %}
-                  <c-form-field type="checkbox"
-                                name="ingredient_check"
-                                class="step-ingredient-checkbox"
-                                label="{{ ingredient.ingredient.name }}"
-                                value="{{ ingredient.ingredient.name }}"
-                                checked="
-                  {% if ingredient.ingredient.name in step.used_ingredient_names %}
-                    True
-                  {% else %}
-                    False
-                  {% endif %}
-                  " />
-                {% endfor %}
-              </div>
-              <input type="hidden" name="used_ingredients" class="used-ingredients-hidden" value="{% for ing in step.used_ingredients.all %}{{ ing.name }}{% if not forloop.last %},{% endif %}{% endfor %}">
-              <div class="flex flex-col md:flex-row gap-4 mb-4">
-                <c-form-field type="textarea"
-                              name="step"
-                              value="{{ step.description }}"
-                              placeholder="Step description" />
-                <span class="flex flex-col">
-                  <c-form-field type="number" name="timer" value="{{ step.timer }}" placeholder="10" />
-                  <span class="flex gap-2">
-                    <c-button class='up_btn' type="button" variant="ghost">
-                      ↑
-                    </c-button>
-                    <c-button class='down_btn' type="button" variant="ghost">
-                      ↓
-                    </c-button>
-                  </span>
-                </span>
-                <c-button class='remove_btn' type="button" variant="ghost">
-                  -
-                </c-button>
-              </div>
-            </div>
-          {% endfor %}
-        {% endif %}
-        <template id="step-template">
+        {{ step_formset.management_form }}
+        {% for step_form in step_formset %}
           <div class="step-wrapper mb-6">
             <div class="flex flex-wrap gap-2 mb-2">
-              {% for ingredient in object.ingredients.all %}
+              {% for recipe_ingredient in recipe_ingredients %}
                 <c-form-field type="checkbox"
                               name="ingredient_check"
                               class="step-ingredient-checkbox"
-                              label="{{ ingredient.ingredient.name }}"
-                              value="{{ ingredient.ingredient.name }}"
-                              checked="False" />
+                              label="{{ recipe_ingredient.ingredient.name }}"
+                              value="{{ recipe_ingredient.ingredient.name }}"
+                              checked="{% if recipe_ingredient.ingredient.name in step_form.used_names %}True{% else %}False{% endif %}" />
               {% endfor %}
             </div>
-            <input type="hidden"
-                   name="used_ingredients"
-                   class="used-ingredients-hidden"
-                   value="">
+            {{ step_form.id }}
+            {{ step_form.used_ingredient_names }}
+            {{ step_form.order }}
             <div class="flex flex-col md:flex-row gap-4 mb-4">
-              <c-form-field type="textarea" name="step" placeholder="Step description" />
+              <c-form-field :field="step_form.description" placeholder="Step description" />
               <span class="flex flex-col">
-                <c-form-field type="number" name="timer" placeholder="10" />
+                <c-form-field :field="step_form.timer" placeholder="10" />
                 <span class="flex gap-2">
                   <c-button class='up_btn' type="button" variant="ghost">
                     ↑
@@ -169,47 +116,52 @@
                   <span class="text-sm text-gray-500">{% trans 'You can add a timer, for example waiting or baking time' %}</span>
                 </span>
               </span>
+              <span class="hidden">{{ step_form.DELETE }}</span>
               <c-button class='remove_btn' type="button" variant="ghost">
                 -
               </c-button>
-              <input type="hidden" name="order" value="" />
+            </div>
+            {% if step_form.non_field_errors %}
+              <p class="text-red-500 text-sm mb-2">{{ step_form.non_field_errors.0 }}</p>
+            {% endif %}
+          </div>
+        {% endfor %}
+        <template id="step-template">
+          <div class="step-wrapper mb-6">
+            <div class="flex flex-wrap gap-2 mb-2">
+              {% for recipe_ingredient in recipe_ingredients %}
+                <c-form-field type="checkbox"
+                              name="ingredient_check"
+                              class="step-ingredient-checkbox"
+                              label="{{ recipe_ingredient.ingredient.name }}"
+                              value="{{ recipe_ingredient.ingredient.name }}"
+                              checked="False" />
+              {% endfor %}
+            </div>
+            {{ step_formset.empty_form.id }}
+            {{ step_formset.empty_form.used_ingredient_names }}
+            {{ step_formset.empty_form.order }}
+            <div class="flex flex-col md:flex-row gap-4 mb-4">
+              <c-form-field :field="step_formset.empty_form.description" placeholder="Step description" />
+              <span class="flex flex-col">
+                <c-form-field :field="step_formset.empty_form.timer" placeholder="10" />
+                <span class="flex gap-2">
+                  <c-button class='up_btn' type="button" variant="ghost">
+                    ↑
+                  </c-button>
+                  <c-button class='down_btn' type="button" variant="ghost">
+                    ↓
+                  </c-button>
+                  <span class="text-sm text-gray-500">{% trans 'You can add a timer, for example waiting or baking time' %}</span>
+                </span>
+              </span>
+              <span class="hidden">{{ step_formset.empty_form.DELETE }}</span>
+              <c-button class='remove_btn' type="button" variant="ghost">
+                -
+              </c-button>
             </div>
           </div>
         </template>
-        <div class="step-wrapper mb-6">
-          <div class="flex flex-wrap gap-2 mb-2">
-            {% for ingredient in object.ingredients.all %}
-              <c-form-field type="checkbox"
-                            name="ingredient_check"
-                            class="step-ingredient-checkbox"
-                            label="{{ ingredient.ingredient.name }}"
-                            value="{{ ingredient.ingredient.name }}"
-                            checked="False" />
-            {% endfor %}
-          </div>
-          <input type="hidden"
-                 name="used_ingredients"
-                 class="used-ingredients-hidden"
-                 value="">
-          <div class="flex flex-col md:flex-row gap-4 mb-4">
-            <c-form-field type="textarea" name="step" placeholder="Step description" />
-            <span class="flex flex-col">
-              <c-form-field type="number" name="timer" placeholder="10" />
-              <span class="flex gap-2">
-                <c-button class='up_btn' type="button" variant="ghost">
-                  ↑
-                </c-button>
-                <c-button class='down_btn' type="button" variant="ghost">
-                  ↓
-                </c-button>
-                <span class="text-sm text-gray-500">{% trans 'You can add a timer, for example waiting or baking time' %}</span>
-              </span>
-            </span>
-            <c-button class='remove_btn' type="button" variant="ghost">
-              -
-            </c-button>
-          </div>
-        </div>
       </div>
       <c-button class='add-step-btn' type="button" variant="ghost">
         +

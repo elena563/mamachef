@@ -1,14 +1,16 @@
 import os
 import tempfile
+from unittest.mock import Mock, patch
 
+import requests
 from django.contrib.auth.models import User
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from PIL import Image
 
-from functions.recipe_helpers import save_dynamic_fields, save_list_items
-from kitchen.forms import RecipeForm
+from functions.recipe_helpers import save_list_items
+from kitchen.forms import RecipeForm, RecipeIngredientFormSet, StepFormSet
 from kitchen.models import Recipe, RecipeIngredient
 from tests.helpers import ImageMixin, KitchenTestCase
 
@@ -77,9 +79,55 @@ class RecipeFormTest(TestCase, ImageMixin):
         data = self.valid_data()
         data["image_url"] = "https://example.com/x.jpg"
         upload = self.make_upload(name="dish.png")
-        form = RecipeForm(data=data, files={"image_asset": upload})
+        response = Mock(headers={"Content-Type": "image/png"})
+        with patch("kitchen.forms.requests.get", return_value=response):
+            form = RecipeForm(data=data, files={"image_asset": upload})
+            self.assertFalse(form.is_valid())
+            self.assertIn("__all__", form.errors)
+
+    def test_image_url_is_checked(self):
+        data = self.valid_data()
+        data["image_url"] = "https://example.com/x.jpg"
+        response = Mock(headers={"Content-Type": "image/jpeg"})
+        with patch("kitchen.forms.requests.get", return_value=response) as mock_get:
+            form = RecipeForm(data=data)
+            self.assertTrue(form.is_valid(), form.errors)
+
+        mock_get.assert_called_once_with(
+            "https://example.com/x.jpg", stream=True, timeout=3, allow_redirects=False
+        )
+        response.close.assert_called_once()
+
+    def test_image_url_must_point_to_an_image(self):
+        data = self.valid_data()
+        data["image_url"] = "https://example.com/page"
+        response = Mock(headers={"Content-Type": "text/html"})
+        with patch("kitchen.forms.requests.get", return_value=response):
+            form = RecipeForm(data=data)
         self.assertFalse(form.is_valid())
-        self.assertIn("__all__", form.errors)
+        self.assertIn("image_url", form.errors)
+
+    def test_image_url_network_error_is_invalid(self):
+        data = self.valid_data()
+        data["image_url"] = "https://example.com/x.jpg"
+        with patch("kitchen.forms.requests.get", side_effect=requests.RequestException):
+            form = RecipeForm(data=data)
+        self.assertFalse(form.is_valid())
+        self.assertIn("image_url", form.errors)
+
+    def test_image_url_not_checked_when_unchanged(self):
+        recipe = Recipe.objects.create(
+            name="Test",
+            difficulty="easy",
+            category="Meat",
+            image_url="https://example.com/x.jpg",
+        )
+        data = self.valid_data()
+        data["image_url"] = recipe.image_url
+        with patch("kitchen.forms.requests.get") as mock_get:
+            form = RecipeForm(data=data, instance=recipe)
+            self.assertTrue(form.is_valid(), form.errors)
+        mock_get.assert_not_called()
 
     def test_update_other_user_recipe_denied(self):
         other_user = User.objects.create_user(username="other", password="pass")
@@ -91,7 +139,7 @@ class RecipeFormTest(TestCase, ImageMixin):
         self.assertEqual(recipe.name, "tomato pasta")  # unchanged
 
 
-class SaveDynamicFieldsTest(KitchenTestCase):
+class RecipeFormSetTest(KitchenTestCase):
     def setUp(self):
         super().setUp()
         self.factory = RequestFactory()
@@ -102,56 +150,55 @@ class SaveDynamicFieldsTest(KitchenTestCase):
         request._messages = FallbackStorage(request)
         return request
 
-    def test_save_dynamic_fields_with_valid_data(self):
+    def ingredient_data(self, rows):
         data = {
-            "ingredient": ["Tomatoes", "Flour"],
-            "quantity": ["2", "1"],
-            "unit": ["pieces", "pieces"],
-            "step": ["Chop the tomatoes.", "Mix the flour."],
-            "timer": ["5", "3"],
-            "used_ingredients_0": "Tomatoes",
-            "used_ingredients_1": "Flour",
+            "ingredients-TOTAL_FORMS": str(len(rows)),
+            "ingredients-INITIAL_FORMS": "0",
+            "ingredients-MIN_NUM_FORMS": "0",
+            "ingredients-MAX_NUM_FORMS": "1000",
         }
-        request = self._request(data)
-        save_dynamic_fields(request, self.recipe)
+        for index, row in enumerate(rows):
+            for field, value in row.items():
+                data[f"ingredients-{index}-{field}"] = value
+        return data
 
+    def test_saves_valid_ingredients(self):
+        data = self.ingredient_data(
+            [
+                {"ingredient_name": "Tomatoes", "quantity": "2", "unit": "pcs"},
+                {"ingredient_name": "Flour", "quantity": "1", "unit": "g"},
+            ]
+        )
+        formset = RecipeIngredientFormSet(
+            data, instance=self.recipe, prefix="ingredients", form_kwargs={"lang": "en"}
+        )
+        self.assertTrue(formset.is_valid(), formset.errors)
+        formset.save()
         self.assertEqual(RecipeIngredient.objects.filter(recipe=self.recipe).count(), 2)
-        self.assertEqual(self.recipe.steps.count(), 2)
 
-        step1 = self.recipe.steps.get(order=1)
-        step2 = self.recipe.steps.get(order=2)
-        self.assertEqual(list(step1.used_ingredients.all()), [self.tomato])
-        self.assertEqual(list(step2.used_ingredients.all()), [self.flour])
+    def test_invalid_ingredient_is_rejected(self):
+        data = self.ingredient_data([{"ingredient_name": "InvalidIngredient", "quantity": "1", "unit": "pcs"}])
+        formset = RecipeIngredientFormSet(
+            data, instance=self.recipe, prefix="ingredients", form_kwargs={"lang": "en"}
+        )
+        self.assertFalse(formset.is_valid())
 
-    def test_save_dynamic_fields_falls_back_to_plain_list(self):
+    def test_saves_steps(self):
         data = {
-            "ingredient": ["Tomatoes"],
-            "quantity": ["2"],
-            "unit": ["pieces"],
-            "step": ["Chop the tomatoes."],
-            "timer": ["5"],
-            "used_ingredients": ["Tomatoes"],
+            "steps-TOTAL_FORMS": "1",
+            "steps-INITIAL_FORMS": "0",
+            "steps-MIN_NUM_FORMS": "0",
+            "steps-MAX_NUM_FORMS": "1000",
+            "steps-0-description": "Chop the tomatoes.",
+            "steps-0-timer": "5",
+            "steps-0-order": "1",
+            "steps-0-used_ingredient_names": "",
         }
-        request = self._request(data)
-        save_dynamic_fields(request, self.recipe)
-
-        step1 = self.recipe.steps.get(order=1)
-        self.assertEqual(list(step1.used_ingredients.all()), [self.tomato])
-
-    def test_save_dynamic_fields_with_invalid_ingredient(self):
-        data = {
-            "ingredient": ["InvalidIngredient"],
-            "quantity": ["1"],
-            "unit": ["pieces"],
-            "step": ["Do something."],
-            "timer": ["5"],
-            "used_ingredients_0": "InvalidIngredient",
-        }
-        request = self._request(data)
-        save_dynamic_fields(request, self.recipe)
-
-        self.assertEqual(RecipeIngredient.objects.filter(recipe=self.recipe).count(), 0)
-        self.assertEqual(self.recipe.steps.count(), 0)
+        formset = StepFormSet(data, instance=self.recipe, prefix="steps")
+        self.assertTrue(formset.is_valid(), formset.errors)
+        formset.save()
+        self.assertEqual(self.recipe.steps.count(), 1)
+        self.assertEqual(self.recipe.steps.get(order=1).description, "Chop the tomatoes.")
 
     def test_save_list_items(self):
         data = {

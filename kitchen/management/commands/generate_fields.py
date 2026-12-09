@@ -8,8 +8,10 @@ class Command(BaseCommand):
     help = "Generates missing fields for recipes"
 
     def handle(self, *args, **options):
-        to_fill = Recipe.objects.filter(description__isnull=True) | Recipe.objects.filter(
-            difficulty__isnull=True
+        to_fill = (
+            Recipe.objects.filter(description__isnull=True)
+            | Recipe.objects.filter(description="")
+            | Recipe.objects.filter(difficulty__isnull=True)
         )
 
         for recipe in to_fill:

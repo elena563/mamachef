@@ -47,7 +47,6 @@ class UserProfile(models.Model):
     )
     bio = models.TextField(
         validators=[MaxLengthValidator(700)],
-        null=True,
         blank=True,
         verbose_name="Bio",
         help_text=_("A brief biography of the user (optional)"),
@@ -75,14 +74,12 @@ class Recipe(models.Model):
     name = models.CharField(max_length=255, help_text=_("The name of the recipe"))
     description = models.TextField(
         validators=[MaxLengthValidator(1500)],
-        null=True,
         blank=True,
         verbose_name="Description",
         help_text=_("A brief description of the recipe"),
     )
     notes = models.TextField(
         validators=[MaxLengthValidator(1500)],
-        null=True,
         blank=True,
         verbose_name="Notes",
         help_text=_("Additional notes or tips for the recipe (optional)"),
@@ -118,7 +115,6 @@ class Recipe(models.Model):
     cooking_method = models.CharField(
         max_length=50,
         choices=COOKING_METHOD_CHOICES,
-        null=True,
         blank=True,
         verbose_name="Cooking Method",
         help_text=_("The cooking method used for the recipe (e.g., Baked, Stovetop, Microwaved, No Cook)"),
@@ -136,9 +132,9 @@ class Recipe(models.Model):
         validators=[validate_image_file_extension],
     )
     image_url = models.URLField(
-        null=True,
         blank=True,
         verbose_name="Image URL",
+        max_length=2048,
         validators=[validate_image_url],
         help_text=_("A URL to an image of the finished dish (optional)"),
     )
@@ -195,7 +191,6 @@ class RecipeIngredient(models.Model):
     unit = models.CharField(
         max_length=10,
         choices=UNIT_CHOICES,
-        null=True,
         blank=True,
         verbose_name="Unit",
         help_text="The unit of measurement for the ingredient (e.g., grams, cups)",
@@ -279,7 +274,6 @@ class ShoppingListItem(models.Model):
     )
     custom_name = models.CharField(
         max_length=255,
-        null=True,
         blank=True,
         verbose_name="Custom Name",
         help_text=(
@@ -297,7 +291,6 @@ class ShoppingListItem(models.Model):
     unit = models.CharField(
         max_length=10,
         choices=UNIT_LIST_CHOICES,
-        null=True,
         blank=True,
         verbose_name="Unit",
         help_text="The unit of measurement for the ingredient (e.g., grams, cups)",
@@ -312,8 +305,8 @@ class ShoppingListItem(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    models.Q(ingredient__isnull=False, custom_name__isnull=True)
-                    | models.Q(ingredient__isnull=True, custom_name__isnull=False)
+                    models.Q(ingredient__isnull=False, custom_name="")
+                    | (models.Q(ingredient__isnull=True) & ~models.Q(custom_name=""))
                 ),
                 name="ingredient_or_custom_name",
             )

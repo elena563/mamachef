@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
+from django.db.models import F
 from django.http import FileResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
@@ -16,13 +17,17 @@ from django.views.generic.edit import CreateView, UpdateView
 
 from functions.language_helpers import detect_input_language, translate_batch
 from functions.pdf import generate_list_pdf
-from functions.recipe_helpers import (
-    filter_recipes,
-    save_dynamic_fields,
-    save_list_items,
-)
+from functions.recipe_helpers import filter_recipes, save_list_items
 
-from .forms import RecipeForm, UserForm, UserProfileForm
+from .forms import (
+    INGREDIENT_PREFIX,
+    STEP_PREFIX,
+    RecipeForm,
+    RecipeIngredientFormSet,
+    StepFormSet,
+    UserForm,
+    UserProfileForm,
+)
 from .models import (
     Ingredient,
     Recipe,
@@ -35,7 +40,6 @@ from .variables import (
     COOKING_METHOD_CHOICES,
     DIFFICULTY_CHOICES,
     RECIPE_CATEGORY_CHOICES,
-    UNIT_CHOICES,
     UNIT_LIST_CHOICES,
 )
 
@@ -180,6 +184,9 @@ def register(request):
     return render(request, "register.html", {"form": form})
 
 
+ORDER_OFFSET = 100000
+
+
 class RecipeFormView(LoginRequiredMixin):
     model = Recipe
     form_class = RecipeForm
@@ -191,75 +198,196 @@ class RecipeFormView(LoginRequiredMixin):
         return super().form_invalid(form)
 
     def get_success_url(self):
-        return reverse_lazy("Kitchen:recipe_detail", kwargs={"pk": self.object.pk})
+        return reverse_lazy("Kitchen:recipe_detail", kwargs={"pk": self.object.pk})  # NOSONAR
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        context["unit_choices"] = [choice[0] for choice in UNIT_CHOICES]
+        instance = getattr(self, "object", None)
+        lang = self.detect_recipe_language()[0] if self.request.method == "POST" else None
 
-        # Prepare used_ingredients names for each step to make template checks easier
-        if self.object and self.object.pk:
-            steps_with_used = []
-            for step in self.object.steps.all():
-                step.used_ingredient_names = list(step.used_ingredients.values_list("name", flat=True))
-                steps_with_used.append(step)
-            context["steps"] = steps_with_used
+        if self.request.method == "POST":
+            context["ingredient_formset"] = RecipeIngredientFormSet(
+                self.request.POST,
+                instance=instance,
+                prefix=INGREDIENT_PREFIX,
+                form_kwargs={"lang": lang},
+            )
+            context["step_formset"] = StepFormSet(
+                self.request.POST,
+                instance=instance,
+                prefix=STEP_PREFIX,
+            )
         else:
-            context["steps"] = []
+            context["ingredient_formset"] = RecipeIngredientFormSet(
+                instance=instance,
+                prefix=INGREDIENT_PREFIX,
+                form_kwargs={"lang": lang},
+            )
+            context["step_formset"] = StepFormSet(
+                instance=instance,
+                prefix=STEP_PREFIX,
+            )
 
-        if self.object and self.object.image_asset:
-            context["image_asset_url"] = self.object.image_asset.url
-        elif self.object and self.object.image_url:
-            context["image_asset_url"] = self.object.image_url
+        if instance and instance.pk:
+            context["recipe_ingredients"] = instance.ingredients.select_related("ingredient")
+        else:
+            context["recipe_ingredients"] = []
+
+        if instance and instance.image_asset:
+            context["image_asset_url"] = instance.image_asset.url
+        elif instance and instance.image_url:
+            context["image_asset_url"] = instance.image_url
         else:
             context["image_asset_url"] = ""
 
         return context
 
-    def detect_recipe_language(self, form):
-        return detect_input_language(
-            [
-                form.cleaned_data.get("name", ""),
-                form.cleaned_data.get("description", ""),
-                form.cleaned_data.get("notes", ""),
-                *self.request.POST.getlist("step"),
-            ]
+    def detect_recipe_language(self):
+        texts = [
+            self.request.POST.get("name", ""),
+            self.request.POST.get("description", ""),
+            self.request.POST.get("notes", ""),
+        ]
+        for key, value in self.request.POST.items():
+            if key.startswith(f"{STEP_PREFIX}-") and key.endswith("-description"):
+                texts.append(value)
+        return detect_input_language(texts)
+
+    def apply_recipe_translations(self, obj, form, lang, changed):
+        source, target = ("it", "en") if lang == "it" else ("en", "it")
+        fields = {
+            "name": form.cleaned_data.get("name", ""),
+            "description": form.cleaned_data.get("description") or "",
+            "notes": form.cleaned_data.get("notes") or "",
+        }
+        if "name" in changed:
+            fields["name"] = fields["name"][:1].upper() + fields["name"][1:]
+        if "description" in changed:
+            fields["description"] = fields["description"][:1].upper() + fields["description"][1:]
+
+        changed_fields = [field for field in ("name", "description", "notes") if field in changed]
+        translate_fields = [field for field in changed_fields if fields[field]]
+        translations = (
+            iter(translate_batch([fields[field] for field in translate_fields], source, target))
+            if translate_fields
+            else iter(())
         )
 
-    def apply_recipe_translations(self, obj, form, lang):
-        name = form.cleaned_data.get("name", "")
-        description = form.cleaned_data.get("description") or ""
-        notes = form.cleaned_data.get("notes") or ""
-        if lang == "it":
-            obj.name_it, obj.description_it, obj.notes_it = name, description, notes
-            obj.name_en, obj.description_en, obj.notes_en = translate_batch(
-                [name, description, notes], "it", "en"
-            )
-        else:
-            obj.name_en, obj.description_en, obj.notes_en = name, description, notes
-            obj.name_it, obj.description_it, obj.notes_it = translate_batch(
-                [name, description, notes], "en", "it"
-            )
+        for field in changed_fields:
+            value = fields[field]
+            if not value:
+                setattr(obj, f"{field}_{lang}", "")
+                setattr(obj, f"{field}_{target}", "")
+                continue
+            translated = next(translations)
+            if field == "name":
+                translated = translated[:1].upper() + translated[1:]
+            setattr(obj, f"{field}_{lang}", value)
+            setattr(obj, f"{field}_{target}", translated)
 
+    def _build_formsets(self, lang):
+        instance = getattr(self, "object", None)
+        if instance is not None and not instance.pk:
+            instance = None
+        ingredient_formset = RecipeIngredientFormSet(
+            self.request.POST,
+            instance=instance,
+            prefix=INGREDIENT_PREFIX,
+            form_kwargs={"lang": lang},
+        )
+        step_formset = StepFormSet(
+            self.request.POST,
+            instance=instance,
+            prefix=STEP_PREFIX,
+        )
+        return ingredient_formset, step_formset
 
-class RecipeCreateView(RecipeFormView, CreateView):
+    def _save_step_usage(self, step_formset):
+        ingredients_by_name = {
+            recipe_ingredient.ingredient.name.lower(): recipe_ingredient.ingredient
+            for recipe_ingredient in self.object.ingredients.select_related("ingredient")
+        }
+        for step_form in step_formset.forms:
+            if not step_form.cleaned_data or step_form.cleaned_data.get("DELETE"):
+                continue
+            if not step_form.instance.pk:
+                continue
+            names = (step_form.cleaned_data.get("used_ingredient_names") or "").split(",")
+            used = [
+                ingredients_by_name[name.strip().lower()]
+                for name in names
+                if name.strip().lower() in ingredients_by_name
+            ]
+            step_form.instance.used_ingredients.set(used)
+
+    def _reorder_steps(self, step_formset):
+        ordered = [
+            (int(step_form.cleaned_data.get("order") or 0), step_form.instance)
+            for step_form in step_formset.forms
+            if step_form.cleaned_data and not step_form.cleaned_data.get("DELETE") and step_form.instance.pk
+        ]
+        ordered.sort(key=lambda item: item[0])
+        ordered_steps = [step for _, step in ordered]
+        self.object.steps.update(order=F("order") + ORDER_OFFSET)
+        for index, step in enumerate(ordered_steps, start=1):
+            step.order = index
+            step.save(update_fields=["order"])
+
+    def _translate_steps(self, step_formset, lang):
+        source, target = ("it", "en") if lang == "it" else ("en", "it")
+        forms = [
+            step_form
+            for step_form in step_formset.forms
+            if step_form.cleaned_data
+            and not step_form.cleaned_data.get("DELETE")
+            and step_form.instance.pk
+            and "description" in step_form.changed_data
+            and step_form.cleaned_data.get("description")
+        ]
+        if not forms:
+            return
+
+        translations = translate_batch(
+            [step_form.cleaned_data["description"] for step_form in forms],
+            source,
+            target,
+        )
+        for step_form, translated in zip(forms, translations):
+            description = step_form.cleaned_data["description"]
+            setattr(step_form.instance, f"description_{lang}", description)
+            setattr(step_form.instance, f"description_{target}", translated)
+            step_form.instance.save(update_fields=[f"description_{lang}", f"description_{target}"])
+
     def form_valid(self, form):
-        lang, error = self.detect_recipe_language(form)
+        lang, error = self.detect_recipe_language()
         if error:
             messages.error(self.request, error)
             return self.form_invalid(form)
 
-        form.instance.author = self.request.user
-        response = super().form_valid(form)
-
-        if not save_dynamic_fields(self.request, self.object, lang):
-            self.object.delete()
-            self.object = None  # Reset the object to avoid redirecting to a deleted recipe
+        ingredient_formset, step_formset = self._build_formsets(lang)
+        if not ingredient_formset.is_valid() or not step_formset.is_valid():
             return self.form_invalid(form)
 
-        self.apply_recipe_translations(self.object, form, lang)
-        self.object.save()
-        return response
+        with transaction.atomic():
+            if not form.instance.pk:
+                form.instance.author = self.request.user
+            self.object = form.save()
+            self.object.steps.update(order=F("order") + ORDER_OFFSET)
+            ingredient_formset.instance = self.object
+            ingredient_formset.save()
+            step_formset.instance = self.object
+            step_formset.save()
+            self._save_step_usage(step_formset)
+            self._reorder_steps(step_formset)
+            self._translate_steps(step_formset, lang)
+            self.apply_recipe_translations(self.object, form, lang, set(form.changed_data))
+            self.object.save()
+
+        return redirect(self.get_success_url())
+
+
+class RecipeCreateView(RecipeFormView, CreateView):
+    pass
 
 
 class RecipeUpdateView(RecipeFormView, UpdateView):
@@ -267,26 +395,8 @@ class RecipeUpdateView(RecipeFormView, UpdateView):
         self.object = self.get_object()
         if self.object.author != request.user:
             messages.error(request, "You do not have permission to edit this recipe.")
-            return redirect("Kitchen:recipe_detail", pk=self.object.pk)
+            return redirect("Kitchen:recipe_detail", pk=self.object.pk)  # NOSONAR
         return super().dispatch(request, *args, **kwargs)
-
-    def form_valid(self, form):
-        lang, error = self.detect_recipe_language(form)
-        if error:
-            messages.error(self.request, error)
-            return self.form_invalid(form)
-
-        with transaction.atomic():
-            RecipeIngredient.objects.filter(recipe=self.object).delete()
-            self.object.steps.all().delete()
-
-            if not save_dynamic_fields(self.request, self.object, lang):
-                return self.form_invalid(form)
-
-        response = super().form_valid(form)
-        self.apply_recipe_translations(self.object, form, lang)
-        self.object.save()
-        return response
 
 
 def ingredient_autocomplete(request):
@@ -306,7 +416,7 @@ def recipe_delete(request, pk):
     recipe = get_object_or_404(Recipe, pk=pk)
     if recipe.author != request.user:
         messages.error(request, "You do not have permission to delete this recipe.")
-        return redirect("Kitchen:recipe_detail", pk=pk)
+        return redirect("Kitchen:recipe_detail", pk=pk)  # NOSONAR
     recipe.delete()
     return redirect("Kitchen:recipes")
 

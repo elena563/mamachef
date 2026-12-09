@@ -63,17 +63,17 @@
                class="hidden"
                {% if required == "True" %}required{% endif %} />
         {# Preview + click area #}
-        <div class="w-48 h-48 overflow-hidden border-4 border-blue-mama relative cursor-pointer"
+        <button type="button" class="w-48 h-48 overflow-hidden border-4 border-blue-mama relative cursor-pointer bg-transparent p-0"
              onclick="this.previousElementSibling.click()">
           <img id="{{ id }}_preview"
                src="{{ value|default:'' }}"
                alt="preview"
                class="w-full h-full object-cover {% if not value %}hidden{% endif %}" />
-          <div id="{{ id }}_placeholder"
+          <span id="{{ id }}_placeholder"
                class="w-full h-full flex items-center justify-center text-3xl {% if value %}hidden{% endif %}">
             🍽️
-          </div>
-        </div>
+          </span>
+        </button>
         <p class="text-gray-500 text-sm mt-2">{% trans "Click to change" %}</p>
       </div>
     {% else %}
@@ -123,17 +123,17 @@
                  accept="image/*"
                  class="hidden"
                  {% if field.field.required %}required{% endif %} />
-          <div class="w-48 h-48 {% if rounded == "True" %}rounded-full{% endif %} overflow-hidden border-4 border-blue-mama relative cursor-pointer"
+          <button type="button" class="w-48 h-48 {% if rounded == "True" %}rounded-full{% endif %} overflow-hidden border-4 border-blue-mama relative cursor-pointer"
                onclick="document.getElementById('{{ field.id_for_label }}').click()">
             <img id="{{ field.id_for_label }}_preview"
                  src="{{ current_url|default:'' }}"
                  alt="preview"
                  class="w-full h-full object-cover {% if not current_url %}hidden{% endif %}" />
-            <div id="{{ field.id_for_label }}_placeholder"
+            <span id="{{ field.id_for_label }}_placeholder"
                  class="w-full h-full flex items-center justify-center text-3xl {% if current_url %}hidden{% endif %}">
               🍽️
-            </div>
-          </div>
+            </span>
+          </button>
           <p class="text-gray-500 text-sm mt-2">{% trans "Click to change" %}</p>
         </div>
       {% else %}
@@ -168,15 +168,20 @@
   <script>
     (function() {
         const inputEl = document.getElementById("{{ field_id }}");
-        if (inputEl) {
-            inputEl.addEventListener("change", function(e) {
-                const file = e.target.files[0];
-                if (!file) return;
-                document.getElementById("{{ field_id }}_preview").src = URL.createObjectURL(file);
-                document.getElementById("{{ field_id }}_preview").classList.remove("hidden");
-                document.getElementById("{{ field_id }}_placeholder").classList.add("hidden");
-            });
-        }
+        const previewEl = document.getElementById("{{ field_id }}_preview");
+        const placeholderEl = document.getElementById("{{ field_id }}_placeholder");
+        if (!inputEl || !previewEl || !placeholderEl) return;
+        inputEl.addEventListener("change", function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            previewEl.src = URL.createObjectURL(file);
+            previewEl.classList.remove("hidden");
+            placeholderEl.classList.add("hidden");
+        });
+        previewEl.addEventListener("error", function() {
+            previewEl.classList.add("hidden");
+            placeholderEl.classList.remove("hidden");
+        });
     })();
   </script>
 {% endwith %}

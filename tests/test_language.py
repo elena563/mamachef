@@ -1,12 +1,10 @@
 from unittest.mock import patch
 
-from django.contrib.messages.storage.fallback import FallbackStorage
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from functions.ingredient_validation import get_or_validate_ingredient
 from functions.language_helpers import detect_input_language, translate_text
-from functions.recipe_helpers import save_dynamic_fields
 from kitchen.models import Recipe
 from tests.helpers import KitchenTestCase
 
@@ -108,67 +106,41 @@ class IngredientGlossaryTest(KitchenTestCase):
         self.assertIn("not a valid ingredient", error)
 
 
-class SaveDynamicFieldsLanguageTest(KitchenTestCase):
-    def setUp(self):
-        super().setUp()
-        self.factory = RequestFactory()
-
-    def _request(self, data):
-        request = self.factory.post("/dummy-url/", data)
-        request.session = {}
-        request._messages = FallbackStorage(request)
-        return request
-
-    def test_italian_steps_are_stored_in_both_languages(self):
-        data = {"step": ["Cuocere la pasta.", "Aggiungere il pomodoro."], "timer": ["", ""]}
-        request = self._request(data)
-
-        with patch(
-            "functions.recipe_helpers.translate_batch",
-            side_effect=lambda texts, source, target: [f"[{target}] {text}" for text in texts],
-        ) as mock_translate:
-            result = save_dynamic_fields(request, self.recipe, lang="it")
-
-        self.assertTrue(result)
-        step = self.recipe.steps.get(order=1)
-        self.assertEqual(step.description_it, "Cuocere la pasta.")
-        self.assertEqual(step.description_en, "[en] Cuocere la pasta.")
-        mock_translate.assert_any_call(["Cuocere la pasta.", "Aggiungere il pomodoro."], "it", "en")
-
-    def test_english_steps_are_translated_to_italian(self):
-        data = {"step": ["Boil the pasta."], "timer": [""]}
-        request = self._request(data)
-
-        with patch(
-            "functions.recipe_helpers.translate_batch",
-            side_effect=lambda texts, source, target: [f"[{target}] {text}" for text in texts],
-        ):
-            result = save_dynamic_fields(request, self.recipe, lang="en")
-
-        self.assertTrue(result)
-        step = self.recipe.steps.get(order=1)
-        self.assertEqual(step.description_en, "Boil the pasta.")
-        self.assertEqual(step.description_it, "[it] Boil the pasta.")
-
-
 class RecipeMultilingualViewTest(KitchenTestCase):
     def setUp(self):
         super().setUp()
         self.client.login(username="testuser", password="testpass123")
 
-    def recipe_data(self, name, description, step):
-        return {
+    def recipe_data(self, name, description, steps, notes="", initial_steps=None):
+        initial_steps = list(initial_steps or [])
+        total_steps = max(len(initial_steps), len(steps))
+        data = {
             "name": name,
             "description": description,
-            "notes": "",
+            "notes": notes,
             "difficulty": "easy",
             "cooking_method": "no cook",
             "preparation_time": 20,
             "servings": 2,
             "category": "Pasta",
-            "step": step,
-            "timer": ["" for _ in step],
+            "ingredients-TOTAL_FORMS": "0",
+            "ingredients-INITIAL_FORMS": "0",
+            "ingredients-MIN_NUM_FORMS": "0",
+            "ingredients-MAX_NUM_FORMS": "1000",
+            "steps-TOTAL_FORMS": str(total_steps),
+            "steps-INITIAL_FORMS": str(len(initial_steps)),
+            "steps-MIN_NUM_FORMS": "0",
+            "steps-MAX_NUM_FORMS": "1000",
         }
+        for index in range(total_steps):
+            data[f"steps-{index}-description"] = steps[index] if index < len(steps) else ""
+            data[f"steps-{index}-timer"] = ""
+            data[f"steps-{index}-order"] = str(index + 1)
+            data[f"steps-{index}-used_ingredient_names"] = ""
+            if index < len(initial_steps):
+                data[f"steps-{index}-id"] = str(initial_steps[index].pk)
+                data[f"steps-{index}-timer"] = initial_steps[index].timer or ""
+        return data
 
     def test_create_italian_recipe_stores_both_languages(self):
         with (
@@ -217,3 +189,129 @@ class RecipeMultilingualViewTest(KitchenTestCase):
         step = recipe.steps.get(order=1)
         self.assertEqual(step.description_en, "Boil the pasta.")
         self.assertEqual(step.description_it, "[it] Boil the pasta.")
+
+    def test_update_without_changes_reuses_existing_translations(self):
+        recipe = Recipe.objects.create(
+            name_en="Tomato pasta",
+            name_it="Pasta al pomodoro",
+            description_en="Fresh tomato pasta.",
+            description_it="Pasta al pomodoro fresco.",
+            notes_en="",
+            notes_it="",
+            difficulty="easy",
+            category="Pasta",
+            author=self.user,
+        )
+        recipe.steps.create(
+            description_en="Boil the pasta.",
+            description_it="Cuocere la pasta.",
+            order=1,
+        )
+
+        with (
+            patch("kitchen.views.detect_input_language", return_value=("en", None)),
+            patch("kitchen.views.translate_batch") as recipe_translate,
+        ):
+            response = self.client.post(
+                reverse("Kitchen:edit_recipe", args=[recipe.pk]),
+                self.recipe_data(
+                    "Tomato pasta",
+                    "Fresh tomato pasta.",
+                    ["Boil the pasta."],
+                    initial_steps=list(recipe.steps.all()),
+                ),
+            )
+
+        self.assertEqual(response.status_code, 302)
+        recipe_translate.assert_not_called()
+        recipe.refresh_from_db()
+        self.assertEqual(recipe.name_it, "Pasta al pomodoro")
+        self.assertEqual(recipe.description_it, "Pasta al pomodoro fresco.")
+        step = recipe.steps.get(order=1)
+        self.assertEqual(step.description_it, "Cuocere la pasta.")
+
+    def test_update_only_translates_changed_fields(self):
+        recipe = Recipe.objects.create(
+            name_en="Tomato pasta",
+            name_it="Pasta al pomodoro",
+            description_en="Fresh tomato pasta.",
+            description_it="Pasta al pomodoro fresco.",
+            notes_en="Serve hot.",
+            notes_it="Servire caldo.",
+            difficulty="easy",
+            category="Pasta",
+            author=self.user,
+        )
+        recipe.steps.create(
+            description_en="Boil the pasta.",
+            description_it="Cuocere la pasta.",
+            order=1,
+        )
+
+        with (
+            patch("kitchen.views.detect_input_language", return_value=("en", None)),
+            patch(
+                "kitchen.views.translate_batch",
+                side_effect=lambda texts, source, target: [f"[{target}] {text}" for text in texts],
+            ) as recipe_translate,
+        ):
+            response = self.client.post(
+                reverse("Kitchen:edit_recipe", args=[recipe.pk]),
+                self.recipe_data(
+                    "Tomato soup",
+                    "Fresh tomato pasta.",
+                    ["Boil the pasta."],
+                    notes="Serve hot.",
+                    initial_steps=list(recipe.steps.all()),
+                ),
+            )
+
+        self.assertEqual(response.status_code, 302)
+        recipe_translate.assert_called_once_with(["Tomato soup"], "en", "it")
+        recipe.refresh_from_db()
+        self.assertEqual(recipe.name_it, "[it] Tomato soup")
+        self.assertEqual(recipe.description_it, "Pasta al pomodoro fresco.")
+        self.assertEqual(recipe.notes_it, "Servire caldo.")
+        step = recipe.steps.get(order=1)
+        self.assertEqual(step.description_it, "Cuocere la pasta.")
+
+    def test_update_empty_fields_are_not_translated(self):
+        recipe = Recipe.objects.create(
+            name_en="Tomato pasta",
+            name_it="Pasta al pomodoro",
+            description_en="Fresh tomato pasta.",
+            description_it="Pasta al pomodoro fresco.",
+            notes_en="Serve hot.",
+            notes_it="Servire caldo.",
+            difficulty="easy",
+            category="Pasta",
+            author=self.user,
+        )
+        recipe.steps.create(
+            description_en="Boil the pasta.",
+            description_it="Cuocere la pasta.",
+            order=1,
+        )
+
+        with (
+            patch("kitchen.views.detect_input_language", return_value=("en", None)),
+            patch("kitchen.views.translate_batch") as recipe_translate,
+        ):
+            response = self.client.post(
+                reverse("Kitchen:edit_recipe", args=[recipe.pk]),
+                self.recipe_data(
+                    "Tomato pasta",
+                    "",
+                    ["Boil the pasta."],
+                    initial_steps=list(recipe.steps.all()),
+                ),
+            )
+
+        self.assertEqual(response.status_code, 302)
+        recipe_translate.assert_not_called()
+        recipe.refresh_from_db()
+        self.assertEqual(recipe.name_it, "Pasta al pomodoro")
+        self.assertEqual(recipe.description_it, "")
+        self.assertEqual(recipe.notes_it, "")
+        step = recipe.steps.get(order=1)
+        self.assertEqual(step.description_it, "Cuocere la pasta.")
