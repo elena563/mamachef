@@ -12,7 +12,6 @@
 
 {% block content %}
   <div class="max-w-4xl mx-auto px-4 py-8 mt-6 bg-beige-mama border-4 border-yellow-mama rounded-3xl">
-    <form method="post">
       {% csrf_token %}
       <h1 id="listName" class="text-3xl font-bold mt-4 mb-6 cursor-pointer">{{ shopping_list.name }}</h1>
       <c-form-field name="list_name" type="text" class="hidden mt-4 mb-6"
@@ -22,20 +21,12 @@
                     hx-swap="none" />
       <div class="flex flex-col md:flex-row justify-between gap-4 mb-6">
         <div class="flex gap-4">
-          <c-button variant="success" type="submit">
-            {% trans 'Save Changes' %}
-          </c-button>
-          <c-button variant="ghost"
-                    type="button"
-                    link="{% url 'Kitchen:shopping_list' %}">
-            {% trans 'Cancel' %}
-          </c-button>
         </div>
         <div class="flex flex-col md:flex-row gap-4">
           <c-button link="{% url 'Kitchen:export_pdf' %}" variant="green">
             {% trans 'Export PDF' %}
           </c-button>
-          <c-button class='remove_bought_btn' type="button" variant="primary"
+          <c-button class='remove_bought_btn' type="button" variant="success"
                     hx-post="{% url 'Kitchen:delete_bought_items' %}"
                     disabled="{% if not bought_items %}True{% endif %}">
           {% trans 'Delete Bought Items' %}</c-button>
@@ -52,72 +43,78 @@
             {% for item in shopping_list.items.all %}
               <li class="item-cont bg-medium-blue rounded-xl p-4 {% if item.bought %}bought{% endif %}"
                   data-item-id="{{ item.id }}">
-                <div class="view-mode flex justify-between items-center">
-                  <c-form-field class='item-checkbox'
-                                type="checkbox"
-                                name="bought_{{ forloop.counter0 }}"
-                                value="{{ item.id }}"
-                                checked="{{ item.bought }}"
-                                hx-post="{% url 'Kitchen:toggle_item_bought' item.id %}"
-                                hx-vals='js:{bought: event.target.checked}'
-                                hx-swap="none"
-                                />
-                  <span style="color: var(--color-dark-gray)"
-                        class="item-label font-jua mx-2 cursor-pointer text-xl flex-grow flex items-center justify-between {% if item.bought %}line-through{% endif %}">
-                    <span class="text-2xl">
-                      {% if item.ingredient %}
-                        {{ item.ingredient.name }}
-                      {% else %}
-                        {{ item.custom_name }}
-                      {% endif %}
+                  <div class="view-mode flex justify-between items-center">
+                    <c-form-field class='item-checkbox'
+                                  type="checkbox"
+                                  name="bought_{{ forloop.counter0 }}"
+                                  value="{{ item.id }}"
+                                  checked="{{ item.bought }}"
+                                  hx-post="{% url 'Kitchen:toggle_item_bought' item.id %}"
+                                  hx-vals='js:{bought: event.target.checked}'
+                                  hx-swap="none"
+                                  />
+                    <span style="color: var(--color-dark-gray)"
+                          class="item-label font-jua mx-2 cursor-pointer text-xl flex-grow flex items-center justify-between {% if item.bought %}line-through{% endif %}">
+                      <span class="text-2xl">
+                        {% if item.ingredient %}
+                          {{ item.ingredient.name }}
+                        {% else %}
+                          {{ item.custom_name }}
+                        {% endif %}
+                      </span>
+                      {% if item.quantity %}{{ item.quantity|default_if_none:""|floatformat }} {{ item.unit }}{% endif %}
                     </span>
-                    {% if item.quantity %}{{ item.quantity|default_if_none:""|floatformat }} {{ item.unit }}{% endif %}
-                  </span>
-                  <c-button class='remove_parent_btn' type="button" variant="secondary">
-                    ✖
-                  </c-button>
-                </div>
-                <div class="edit-mode hidden flex flex-col md:flex-row gap-2">
-                  <c-form-field type="text"
-                                name="item"
-                                value="{% if item.ingredient %}{{ item.ingredient.name }}{% else %}{{ item.custom_name }}{% endif %}" />
-                  <c-form-field type="number" name="quantity" value="{{ item.quantity|unlocalize }}" />
-                  <c-form-field type="select"
-                                name="unit"
-                                :choices="unit_choices"
-                                value="{{ item.unit }}" />
-                  <c-button class='remove_parent_btn' type="button" variant="secondary">
-                    ✖
-                  </c-button>
-                </div>
+                    <c-button type="button" variant="secondary"
+                        hx-post="{% url 'Kitchen:delete_shopping_item' item.id %}"
+                        hx-target="closest li"
+                        hx-swap="outerHTML">
+                      ✖
+                    </c-button>
+                  </div>
+                  <form class="edit-mode hidden flex flex-col md:flex-row gap-2"
+                        hx-post="{% url 'Kitchen:update_shopping_item' item.id %}"
+                        hx-trigger="change, submit"
+                        hx-swap="none">
+                    <c-form-field type="text"
+                                  name="item"
+                                  value="{% if item.ingredient %}{{ item.ingredient.name }}{% else %}{{ item.custom_name }}{% endif %}" />
+                    <c-form-field type="number" name="quantity" value="{{ item.quantity|unlocalize }}" />
+                    <c-form-field type="select"
+                                  name="unit"
+                                  :choices="unit_choices"
+                                  value="{{ item.unit }}" />
+                    <c-button type="button" variant="secondary"
+                        hx-post="{% url 'Kitchen:delete_shopping_item' item.id %}"
+                        hx-target="closest li"
+                        hx-swap="outerHTML">
+                      ✖
+                    </c-button>
+                  </form>
               </li>
             {% endfor %}
           </ul>
         {% else %}
           <p class="py-6">{% trans 'Your shopping list is empty. Start adding some items!' %}</p>
         {% endif %}
-        <template id="item-template">
-          <div class="flex flex-col md:flex-row gap-4 mb-4">
-            <c-form-field type="text" name="item" placeholder="flour" />
-            <c-form-field type="number" name="quantity" placeholder="200" />
-            <c-form-field type="select" name="unit" :choices="unit_choices" />
-            <c-button class='remove_parent_btn' type="button" variant="secondary">
-              ✖
-            </c-button>
-          </div>
-        </template>
-        <div class="flex flex-col md:flex-row gap-4 mb-4">
-          <c-form-field type="text" name="item" placeholder="flour" />
-          <c-form-field type="number" name="quantity" placeholder="200" />
-          <c-form-field type="select" name="unit" :choices="unit_choices" />
-          <c-button class='remove_btn' type="button" variant="secondary">
-            ✖
+        <div x-data="{ rows: 0 }">
+          <template x-for="i in rows" :key="i">
+            <form class="flex flex-col md:flex-row gap-4 mb-4"
+                  x-init="htmx.process($el)"
+                  hx-post="{% url 'Kitchen:add_shopping_item' %}"
+                  hx-trigger="submit"
+                  hx-swap="none">
+              <c-form-field type="text" name="item" placeholder="flour" />
+              <c-form-field type="number" name="quantity" placeholder="200" />
+              <c-form-field type="select" name="unit" :choices="unit_choices" />
+              <button type="submit">Add</button>
+            </form>
+          </template>
+
+          <c-button type="button" variant="secondary" class="!text-3xl" x-on:click="rows++">
+            +
           </c-button>
         </div>
       </div>
-      <c-button class='add_btn !text-3xl' type="button" variant="secondary">
-        +
-      </c-button>
     </div>
     <script type="module" src="{% static 'js/shopping_list.js' %}"></script>
 {% endblock %}

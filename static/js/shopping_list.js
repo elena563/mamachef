@@ -1,4 +1,6 @@
-import { setupDynamicFields } from './recipe_form.js';
+document.body.addEventListener('htmx:responseError', (e) => {
+  alert(e.detail.xhr.responseText);
+});
 
 function updateDisabledBtn(btn, items) {
   const isEmpty = items.length === 0;
@@ -9,8 +11,6 @@ function updateDisabledBtn(btn, items) {
 }
 
 document.addEventListener('DOMContentLoaded', () => {
-  setupDynamicFields('.add_btn', 'items-container', 'item-template');
-
   const listName = document.getElementById('listName');
   const listNameInput = document.querySelector('input[name="list_name"]');
   if (listName && listNameInput) {
