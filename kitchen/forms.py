@@ -127,6 +127,8 @@ class RecipeIngredientForm(forms.ModelForm):
         unit = cleaned_data.get("unit") or ""
 
         if not name and quantity is None:
+            if not self.instance.pk:
+                cleaned_data["DELETE"] = True
             return cleaned_data
         if not name:
             self.add_error("ingredient_name", _("Ingredient name is required."))
@@ -162,12 +164,17 @@ class StepForm(forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["order"].required = False
         if self.instance.pk:
             names = [ingredient.name for ingredient in self.instance.used_ingredients.all()]
         else:
             names = []
         self.used_names = set(names)
         self.fields["used_ingredient_names"].initial = ",".join(names)
+
+    def clean_order(self):
+        order = self.cleaned_data.get("order")
+        return 1 if order is None else order
 
 
 RecipeIngredientFormSet = inlineformset_factory(

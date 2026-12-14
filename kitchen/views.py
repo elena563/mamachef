@@ -40,6 +40,7 @@ from .variables import (
     COOKING_METHOD_CHOICES,
     DIFFICULTY_CHOICES,
     RECIPE_CATEGORY_CHOICES,
+    UNIT_CHOICES,
     UNIT_LIST_CHOICES,
 )
 
@@ -193,30 +194,56 @@ class RecipeFormView(LoginRequiredMixin):
     template_name = "recipe_form.html"
 
     def form_invalid(self, form):
+        for field, errors in form.errors.items():
+            if field == "__all__":
+                continue
+            field_label = form.fields[field].label or field.replace("_", " ").title()
+            for error in errors:
+                messages.error(self.request, f"{field_label}: {error}")
         for error in form.non_field_errors():
             messages.error(self.request, error)
         return super().form_invalid(form)
+
+    def _add_formset_errors(self, label, formset):
+        for form in formset.forms:
+            for field, errors in form.errors.items():
+                if field == "__all__":
+                    field_label = label
+                else:
+                    field_name = form.fields[field].label or field.replace("_", " ").title()
+                    field_label = f"{label} {field_name}"
+                for error in errors:
+                    messages.error(self.request, f"{field_label}: {error}")
+        for error in formset.non_form_errors():
+            messages.error(self.request, f"{label}: {error}")
 
     def get_success_url(self):
         return reverse_lazy("Kitchen:recipe_detail", kwargs={"pk": self.object.pk})  # NOSONAR
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        context["unit_choices"] = [choice[0] for choice in UNIT_CHOICES]
         instance = getattr(self, "object", None)
         lang = self.detect_recipe_language()[0] if self.request.method == "POST" else None
 
         if self.request.method == "POST":
-            context["ingredient_formset"] = RecipeIngredientFormSet(
-                self.request.POST,
-                instance=instance,
-                prefix=INGREDIENT_PREFIX,
-                form_kwargs={"lang": lang},
-            )
-            context["step_formset"] = StepFormSet(
-                self.request.POST,
-                instance=instance,
-                prefix=STEP_PREFIX,
-            )
+            ingredient_formset = getattr(self, "ingredient_formset", None)
+            step_formset = getattr(self, "step_formset", None)
+            if ingredient_formset is None:
+                ingredient_formset = RecipeIngredientFormSet(
+                    self.request.POST,
+                    instance=instance,
+                    prefix=INGREDIENT_PREFIX,
+                    form_kwargs={"lang": lang},
+                )
+            if step_formset is None:
+                step_formset = StepFormSet(
+                    self.request.POST,
+                    instance=instance,
+                    prefix=STEP_PREFIX,
+                )
+            context["ingredient_formset"] = ingredient_formset
+            context["step_formset"] = step_formset
         else:
             context["ingredient_formset"] = RecipeIngredientFormSet(
                 instance=instance,
@@ -365,7 +392,13 @@ class RecipeFormView(LoginRequiredMixin):
             return self.form_invalid(form)
 
         ingredient_formset, step_formset = self._build_formsets(lang)
-        if not ingredient_formset.is_valid() or not step_formset.is_valid():
+        self.ingredient_formset = ingredient_formset
+        self.step_formset = step_formset
+        ingredients_valid = ingredient_formset.is_valid()
+        steps_valid = step_formset.is_valid()
+        if not ingredients_valid or not steps_valid:
+            self._add_formset_errors("Ingredient", ingredient_formset)
+            self._add_formset_errors("Step", step_formset)
             return self.form_invalid(form)
 
         with transaction.atomic():
