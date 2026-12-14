@@ -3,6 +3,7 @@ from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import F
 from django.http import FileResponse, HttpResponse, JsonResponse
@@ -15,7 +16,12 @@ from django.views.generic.edit import CreateView, UpdateView
 
 from functions.language_helpers import detect_input_language, translate_batch
 from functions.pdf import generate_list_pdf
-from functions.recipe_helpers import filter_recipes, save_list_items
+from functions.recipe_helpers import (
+    filter_recipes,
+    get_ingredient_or_custom,
+    save_list_items,
+    validate_quantity_unit,
+)
 
 from .forms import (
     INGREDIENT_PREFIX,
@@ -508,17 +514,21 @@ def add_to_list(request):
         ingredient = recipe_ing.ingredient
         quantity = recipe_ing.quantity
         unit = recipe_ing.unit
-        item, created = ShoppingListItem.objects.get_or_create(
-            shopping_list=shopping_list,
-            ingredient=ingredient,
-            defaults={"quantity": quantity, "unit": unit},
-        )
+        item = ShoppingListItem.objects.filter(shopping_list=shopping_list, ingredient=ingredient).first()
+
+        if item is None:
+            ShoppingListItem.objects.create(
+                shopping_list=shopping_list,
+                ingredient=ingredient,
+                quantity=quantity,
+                unit=unit,
+            )
+        elif quantity is not None:
+            item.quantity = (item.quantity or 0) + quantity
+            item.save(update_fields=["quantity"])
 
         # TODO: check on units, conversion
 
-        if not created:
-            item.quantity += quantity
-            item.save()
     referer = request.META.get("HTTP_REFERER")
     if referer and url_has_allowed_host_and_scheme(referer, allowed_hosts={request.get_host()}):
         return redirect(referer)
@@ -538,4 +548,110 @@ def toggle_item_bought(request, item_id):
     item = get_object_or_404(ShoppingListItem, id=item_id, shopping_list__user=request.user)
     item.bought = request.POST.get("bought") == "true"
     item.save(update_fields=["bought"])
+    return HttpResponse(status=204)
+
+
+def parse_quantity(raw):
+    raw = (raw or "").strip().replace(",", ".")
+    return float(raw) if raw else None  # ValueError if not a number
+
+
+def _build_item_fields(post):
+    name = post.get("item", "").strip().lower()
+    if not name:
+        return None, "Item name is required"
+
+    raw_quantity = post.get("quantity", "").strip()
+    try:
+        quantity = parse_quantity(raw_quantity)
+    except ValueError:
+        return None, "Invalid quantity"
+
+    unit = post.get("unit", "")
+    found, is_custom = get_ingredient_or_custom(name)
+    if raw_quantity and not is_custom:
+        is_valid, error = validate_quantity_unit(raw_quantity.replace(",", "."), unit, found, for_list=True)
+        if not is_valid:
+            return None, error
+
+    return {
+        "ingredient": None if is_custom else found,
+        "custom_name": found if is_custom else "",
+        "quantity": quantity,
+        "unit": unit,
+    }, None
+
+
+@login_required
+@require_POST
+def update_shopping_item(request, item_id):
+    item = get_object_or_404(ShoppingListItem, id=item_id, shopping_list__user=request.user)
+
+    fields, error = _build_item_fields(request.POST)
+    if error:
+        return HttpResponse(error, status=422)
+    for field, value in fields.items():
+        setattr(item, field, value)
+
+    try:
+        item.full_clean()
+    except ValidationError as e:
+        return HttpResponse("; ".join(e.messages), status=422)
+    item.save()
+    return HttpResponse(status=204)
+
+
+@login_required
+@require_POST
+def add_shopping_item(request):
+    shop_list, _ = ShoppingList.objects.get_or_create(user=request.user)
+    fields, error = _build_item_fields(request.POST)
+    if error:
+        return HttpResponse(error, status=422)
+
+    item = ShoppingListItem(shopping_list=shop_list, **fields)
+    try:
+        item.full_clean(exclude=["shopping_list"])
+    except ValidationError as e:
+        return HttpResponse("; ".join(e.messages), status=422)
+    item.save()
+    return HttpResponse(headers={"HX-Refresh": "true"})
+
+
+@login_required
+@require_POST
+def delete_shopping_item(request, item_id):
+    item = get_object_or_404(ShoppingListItem, id=item_id, shopping_list__user=request.user)
+    item.delete()
+    return HttpResponse()
+
+
+@login_required
+@require_POST
+def delete_bought_items(request):
+    ShoppingListItem.objects.filter(shopping_list__user=request.user, bought=True).delete()
+    return HttpResponse(headers={"HX-Refresh": "true"})
+
+
+@login_required
+@require_POST
+def clear_shopping_list(request):
+    ShoppingListItem.objects.filter(shopping_list__user=request.user).delete()
+    return HttpResponse(headers={"HX-Refresh": "true"})
+
+
+@login_required
+@require_POST
+def rename_shopping_list(request):
+    shop_list, _ = ShoppingList.objects.get_or_create(user=request.user)
+    name = request.POST.get("list_name", "").strip()
+    if not name:
+        return HttpResponse("List name is required", status=422)
+
+    shop_list.name = name
+    try:
+        shop_list.full_clean()
+    except ValidationError as e:
+        return HttpResponse("; ".join(e.messages), status=422)
+    shop_list.save(update_fields=["name"])
     return HttpResponse(status=204)

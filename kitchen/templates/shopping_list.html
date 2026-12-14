@@ -15,10 +15,11 @@
     <form method="post">
       {% csrf_token %}
       <h1 id="listName" class="text-3xl font-bold mt-4 mb-6 cursor-pointer">{{ shopping_list.name }}</h1>
-      <c-form-field name="list_name"
-                    type="text"
-                    class="hidden mt-4 mb-6"
-                    value="{{ shopping_list.name }}" />
+      <c-form-field name="list_name" type="text" class="hidden mt-4 mb-6"
+                    value="{{ shopping_list.name }}"
+                    hx-post="{% url 'Kitchen:rename_shopping_list' %}"
+                    hx-trigger="change"
+                    hx-swap="none" />
       <div class="flex flex-col md:flex-row justify-between gap-4 mb-6">
         <div class="flex gap-4">
           <c-button variant="success" type="submit">
@@ -34,13 +35,13 @@
           <c-button link="{% url 'Kitchen:export_pdf' %}" variant="green">
             {% trans 'Export PDF' %}
           </c-button>
-          <c-button class='remove_bought_btn'
-                    type="button"
-                    variant="primary"
-                    disabled="
-          {% if not bought_items %}True{% endif %}
-          ">{% trans 'Delete Bought Items' %}</c-button>
-          <c-button class='clear_btn' type="button" variant="primary">
+          <c-button class='remove_bought_btn' type="button" variant="primary"
+                    hx-post="{% url 'Kitchen:delete_bought_items' %}"
+                    disabled="{% if not bought_items %}True{% endif %}">
+          {% trans 'Delete Bought Items' %}</c-button>
+          <c-button class='clear_btn' type="button" variant="primary"
+                    hx-post="{% url 'Kitchen:clear_shopping_list' %}"
+                    hx-confirm="{% trans 'Are you sure you want to clear the entire shopping list?' %}">
             {% trans 'Clear List' %}
           </c-button>
         </div>
@@ -79,13 +80,7 @@
                 <div class="edit-mode hidden flex flex-col md:flex-row gap-2">
                   <c-form-field type="text"
                                 name="item"
-                                value="
-                  {% if item.ingredient %}
-                    {{ item.ingredient.name }}
-                  {% else %}
-                    {{ item.custom_name }}
-                  {% endif %}
-                  " />
+                                value="{% if item.ingredient %}{{ item.ingredient.name }}{% else %}{{ item.custom_name }}{% endif %}" />
                   <c-form-field type="number" name="quantity" value="{{ item.quantity|unlocalize }}" />
                   <c-form-field type="select"
                                 name="unit"

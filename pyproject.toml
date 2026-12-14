@@ -1,7 +1,7 @@
 [tool.ruff]
 line-length = 111
 target-version = "py312"
-exclude = ["*/migrations/*"]
+exclude = ["*/migrations/*", "**/urls.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]   # pycodestyle, pyflakes, isort

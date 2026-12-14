@@ -11,7 +11,7 @@ from PIL import Image
 
 from functions.recipe_helpers import save_list_items
 from kitchen.forms import RecipeForm, RecipeIngredientFormSet, StepFormSet
-from kitchen.models import Recipe, RecipeIngredient
+from kitchen.models import Recipe, RecipeIngredient, ShoppingList, ShoppingListItem
 from tests.helpers import ImageMixin, KitchenTestCase
 
 
@@ -249,3 +249,145 @@ class RecipeImageCompressionTest(TestCase, ImageMixin):
             )
             second.save()
             self.assertFalse(os.path.exists(old_path))
+
+
+class ShoppingListTest(KitchenTestCase):
+    def setUp(self):
+        super().setUp()
+        self.item = ShoppingListItem.objects.create(
+            shopping_list=self.shopping_list, custom_name="bread", quantity=1, unit=""
+        )
+
+    def test_update_item(self):
+        self.client.force_login(self.user)
+        resp = self.client.post(
+            reverse("Kitchen:update_shopping_item", args=[self.item.id]),
+            {"item": "Milk", "quantity": "2,5", "unit": ""},
+        )
+        assert resp.status_code == 204
+        self.item.refresh_from_db()
+        assert self.item.quantity == 2.5
+
+    def test_update_item_invalid_quantity(self):
+        self.client.force_login(self.user)
+        resp = self.client.post(
+            reverse("Kitchen:update_shopping_item", args=[self.item.id]),
+            {"item": "Milk", "quantity": "abc", "unit": ""},
+        )
+        assert resp.status_code == 422
+        self.item.refresh_from_db()
+        assert self.item.quantity == 1
+
+    def test_update_other_user_item_denied(self):
+        other_user = User.objects.create_user(username="other", password="pass")
+        other_list = ShoppingList.objects.create(user=other_user)
+        other_item = ShoppingListItem.objects.create(
+            shopping_list=other_list, custom_name="bread", quantity=1, unit=""
+        )
+        self.client.force_login(self.user)
+        resp = self.client.post(
+            reverse("Kitchen:update_shopping_item", args=[other_item.id]),
+            {"item": "Milk", "quantity": "2", "unit": ""},
+        )
+        assert resp.status_code == 404
+        other_item.refresh_from_db()
+        assert other_item.custom_name == "bread"
+
+    def test_add_item(self):
+        self.client.force_login(self.user)
+        before = self.shopping_list.items.count()
+        resp = self.client.post(
+            reverse("Kitchen:add_shopping_item"),
+            {"item": "Milk", "quantity": "2", "unit": ""},
+        )
+        assert resp.status_code == 200
+        assert self.shopping_list.items.count() == before + 1
+
+    def test_add_item_invalid_quantity(self):
+        self.client.force_login(self.user)
+        before = self.shopping_list.items.count()
+        resp = self.client.post(
+            reverse("Kitchen:add_shopping_item"),
+            {"item": "Milk", "quantity": "abc", "unit": ""},
+        )
+        assert resp.status_code == 422
+        assert self.shopping_list.items.count() == before
+
+    def test_delete_item(self):
+        self.client.force_login(self.user)
+        resp = self.client.post(reverse("Kitchen:delete_shopping_item", args=[self.item.id]))
+        assert resp.status_code == 200
+        assert not ShoppingListItem.objects.filter(id=self.item.id).exists()
+
+    def test_delete_other_user_item_denied(self):
+        other_user = User.objects.create_user(username="other", password="pass")
+        other_list = ShoppingList.objects.create(user=other_user)
+        other_item = ShoppingListItem.objects.create(
+            shopping_list=other_list, custom_name="bread", quantity=1, unit=""
+        )
+        self.client.force_login(self.user)
+        resp = self.client.post(reverse("Kitchen:delete_shopping_item", args=[other_item.id]))
+        assert resp.status_code == 404
+        assert ShoppingListItem.objects.filter(id=other_item.id).exists()
+
+    def test_delete_bought_items(self):
+        bought_item = ShoppingListItem.objects.create(
+            shopping_list=self.shopping_list,
+            custom_name="milk",
+            quantity=1,
+            unit="",
+            bought=True,
+        )
+        self.client.force_login(self.user)
+        resp = self.client.post(reverse("Kitchen:delete_bought_items"))
+        assert resp.status_code == 200
+        assert not ShoppingListItem.objects.filter(id=bought_item.id).exists()
+        assert ShoppingListItem.objects.filter(id=self.item.id).exists()
+
+    def test_delete_bought_items_keeps_other_user_items(self):
+        other_user = User.objects.create_user(username="other", password="pass")
+        other_list = ShoppingList.objects.create(user=other_user)
+        other_item = ShoppingListItem.objects.create(
+            shopping_list=other_list,
+            custom_name="milk",
+            quantity=1,
+            unit="",
+            bought=True,
+        )
+        self.client.force_login(self.user)
+        resp = self.client.post(reverse("Kitchen:delete_bought_items"))
+        assert resp.status_code == 200
+        assert ShoppingListItem.objects.filter(id=other_item.id).exists()
+
+    def test_clear_shopping_list(self):
+        other_user = User.objects.create_user(username="other", password="pass")
+        other_list = ShoppingList.objects.create(user=other_user)
+        other_item = ShoppingListItem.objects.create(
+            shopping_list=other_list, custom_name="milk", quantity=1, unit=""
+        )
+        self.client.force_login(self.user)
+        resp = self.client.post(reverse("Kitchen:clear_shopping_list"))
+        assert resp.status_code == 200
+        assert self.shopping_list.items.count() == 0
+        assert ShoppingListItem.objects.filter(id=other_item.id).exists()
+
+    def test_rename_shopping_list(self):
+        self.client.force_login(self.user)
+        resp = self.client.post(
+            reverse("Kitchen:rename_shopping_list"),
+            {"list_name": "Weekly Groceries"},
+        )
+        assert resp.status_code == 204
+        self.shopping_list.refresh_from_db()
+        assert self.shopping_list.name == "Weekly Groceries"
+
+    def test_rename_shopping_list_empty_name(self):
+        original_name = self.shopping_list.name
+        self.client.force_login(self.user)
+        resp = self.client.post(
+            reverse("Kitchen:rename_shopping_list"),
+            {"list_name": "   "},
+        )
+        assert resp.status_code == 422
+        self.shopping_list.refresh_from_db()
+        assert self.shopping_list.name == original_name

@@ -49,18 +49,4 @@ document.addEventListener('DOMContentLoaded', () => {
       updateDisabledBtn(removeBoughtBtn, boughtItems);
     });
   });
-
-  const clearBtn = document.querySelector('.clear_btn');
-
-  clearBtn.addEventListener('click', () => {
-    items.forEach((item) => item.remove());
-  });
-
-  removeBoughtBtn.addEventListener('click', () => {
-    items.forEach((item) => {
-      if (item.classList.contains('bought')) {
-        item.remove();
-      }
-    });
-  });
 });
