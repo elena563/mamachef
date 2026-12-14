@@ -51,7 +51,8 @@
                {% if id %}id="{{ id }}"{% endif %}
                value="{{ value }}"
                {% if checked == "True" %}checked{% endif %}
-               class="{{ class }} h-4 w-4 text-blue-mama focus:ring-blue-mama border-blue-mama rounded" />
+               class="{{ class }} h-4 w-4 text-blue-mama focus:ring-blue-mama border-blue-mama rounded"
+               {{ attrs }} />
         <span>{{ label }}</span>
       </label>
     {% elif type == 'file' %}

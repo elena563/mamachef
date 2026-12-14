@@ -56,7 +56,11 @@
                                 type="checkbox"
                                 name="bought_{{ forloop.counter0 }}"
                                 value="{{ item.id }}"
-                                checked="{{ item.bought }}" />
+                                checked="{{ item.bought }}"
+                                hx-post="{% url 'Kitchen:toggle_item_bought' item.id %}"
+                                hx-vals='js:{bought: event.target.checked}'
+                                hx-swap="none"
+                                />
                   <span style="color: var(--color-dark-gray)"
                         class="item-label font-jua mx-2 cursor-pointer text-xl flex-grow flex items-center justify-between {% if item.bought %}line-through{% endif %}">
                     <span class="text-2xl">

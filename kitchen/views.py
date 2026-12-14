@@ -1,5 +1,3 @@
-import json
-
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -7,7 +5,7 @@ from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db import transaction
 from django.db.models import F
-from django.http import FileResponse, JsonResponse
+from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -480,17 +478,8 @@ def shopping_list(request):
 
         with transaction.atomic():
             ShoppingListItem.objects.filter(shopping_list=shop_list).delete()
+            save_list_items(request, shop_list)
 
-            if not save_list_items(request, shop_list):
-                return render(
-                    request,
-                    "shopping_list.html",
-                    {
-                        "shopping_list": shop_list,
-                        "items": shop_list.items.all(),
-                        "unit_choices": [choice[0] for choice in UNIT_LIST_CHOICES],
-                    },
-                )
         return redirect("Kitchen:shopping_list")
 
     bought_items = shop_list.items.filter(bought=True)
@@ -546,10 +535,7 @@ def export_pdf(request):
 @require_POST
 @login_required
 def toggle_item_bought(request, item_id):
-    item = get_object_or_404(ShoppingListItem, id=item_id)
-    if item.shopping_list.user != request.user:
-        return JsonResponse({"success": False, "error": "Unauthorized"}, status=403)
-    data = json.loads(request.body)
-    item.bought = data.get("bought", False)
-    item.save()
-    return JsonResponse({"success": True, "bought": item.bought})
+    item = get_object_or_404(ShoppingListItem, id=item_id, shopping_list__user=request.user)
+    item.bought = request.POST.get("bought") == "true"
+    item.save(update_fields=["bought"])
+    return HttpResponse(status=204)

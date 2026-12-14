@@ -14,9 +14,12 @@ def save_list_items(request, shop_list):
 
     for i, raw_name in enumerate(names):
         name = raw_name.strip().lower()
+        quantity = quantities[i].strip() if i < len(quantities) else ""
+        unit = units[i].strip() if i < len(units) else ""
         if not name:
-            messages.error(request, f"Item name is required for item #{i + 1}")
-            has_errors = True
+            if quantity or unit:
+                messages.error(request, f"Item name is required for item #{i + 1}")
+                has_errors = True
             continue
 
         if not _save_list_item(request, shop_list, name, quantities[i], units[i], i):

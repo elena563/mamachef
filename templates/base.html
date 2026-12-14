@@ -27,13 +27,16 @@
           type="image/svg+xml"
           href="{% static 'images/favicon.png' %}">
     <link rel="stylesheet" href="https://cdn.tailwindcss.com">
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/lipis/flag-icons@7.2.3/css/flag-icons.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flag-icons@7.8.0/css/flag-icons.min.css" integrity="sha256-CvBmWMFya2am9w4OX9rkNauvK5VKtaN7RFSn5akyxuE=" crossorigin="anonymous">
     {% tailwind_css %}
     {% block extra_css %}{% endblock %}
     {% block head %}
     {% endblock head %}
+    <script src="https://cdn.jsdelivr.net/npm/htmx.org@2.0.11/dist/htmx.min.js" integrity="sha256-1v3HXyBOa976mbab8ebUrGm4o2T3eSn0XBNHa0AA9xc=" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.6/dist/cdn.min.js" integrity="sha256-7BK7/hEHYxtJR4GaMAujoQ1kjORAkCtm55H5fARMI/4=" crossorigin="anonymous"></script>
   </head>
-  <body class="bg-gray-50 text-gray-900 antialiased">
+  
+  <body class="bg-gray-50 text-gray-900 antialiased" hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
     {% block header %}
       <c-header />
     {% endblock header %}

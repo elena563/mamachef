@@ -29,11 +29,11 @@ urlpatterns = [
     ),
     path("recipe/add_to_list/", views.add_to_list, name="add_to_list"),
     path(
-        "shopping-list/item/<int:item_id>/bought/",
+        "shopping_list/item/<int:item_id>/bought/",
         views.toggle_item_bought,
         name="toggle_item_bought",
     ),
-    path("shopping-list/export_pdf/", views.export_pdf, name="export_pdf"),
+    path("shopping_list/export_pdf/", views.export_pdf, name="export_pdf"),
     path(
         "api/ingredients/autocomplete/",
         views.ingredient_autocomplete,

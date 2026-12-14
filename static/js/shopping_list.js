@@ -40,29 +40,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const checkbox = item.querySelector('.item-checkbox');
     checkbox.addEventListener('change', async () => {
-      item.classList.toggle('bought');
-      label.classList.toggle('line-through');
+      item.classList.toggle('bought', checkbox.checked);
+      label.classList.toggle('line-through', checkbox.checked);
 
-      const itemId = item.dataset.itemId;
-      try {
-        await fetch(`/shopping-list/item/${itemId}/bought/`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRFToken': getCookie('csrftoken'),
-          },
-          body: JSON.stringify({ bought: checkbox.closest('input').checked }),
-        });
-
-        // if there's at least one bought item, remove bought btn enabled
-        const boughtItems = document.querySelectorAll('.item-cont.bought');
-        removeBoughtBtn.disabled = boughtItems.length === 0;
-        updateDisabledBtn(removeBoughtBtn, boughtItems);
-      } catch (err) {
-        item.classList.toggle('bought');
-        label.classList.toggle('line-through');
-        console.error(err);
-      }
+      // if there's at least one bought item, remove bought btn enabled
+      const boughtItems = document.querySelectorAll('.item-cont.bought');
+      removeBoughtBtn.disabled = boughtItems.length === 0;
+      updateDisabledBtn(removeBoughtBtn, boughtItems);
     });
   });
 
@@ -80,10 +64,3 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 });
-
-function getCookie(name) {
-  return document.cookie
-    .split('; ')
-    .find((row) => row.startsWith(name + '='))
-    ?.split('=')[1];
-}
