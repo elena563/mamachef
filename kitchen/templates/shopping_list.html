@@ -52,14 +52,16 @@
             {% for item in shopping_list.items.all %}
               <li class="item-cont bg-medium-blue rounded-xl p-4 {% if item.bought %}bought{% endif %}"
                   x-data="{ editing: false,
+                    checked: {% if item.bought %}true{% else %}false{% endif %},
                     name: '{% if item.ingredient %}{{ item.ingredient.name|escapejs }}{% else %}{{ item.custom_name|escapejs }}{% endif %}',
                     quantity: '{{ item.quantity|default_if_none:''|unlocalize }}',
                     unit: '{{ item.unit|default_if_none:''|escapejs }}'
                   }"
+                  x-bind:class="{ bought: checked }"
                   x-on:click.outside="editing = false"
                   x-on:keydown.escape="editing = false"
                   data-item-id="{{ item.id }}">
-                  <div class="view-mode flex justify-between items-center">
+                  <div class="view-mode flex justify-between items-center" x-bind:class="{ hidden: editing }">
                     <c-form-field class='item-checkbox'
                                   type="checkbox"
                                   name="bought_{{ forloop.counter0 }}"
@@ -68,10 +70,13 @@
                                   hx-post="{% url 'Kitchen:toggle_item_bought' item.id %}"
                                   hx-vals='js:{bought: event.target.checked}'
                                   hx-swap="none"
+                                  x-model="checked"
                                   x-on:click="bought = event.target.checked ? bought + 1 : bought - 1"
                                   />
                     <span style="color: var(--color-dark-gray)"
-                          class="item-label font-jua mx-2 cursor-pointer text-xl flex-grow flex items-center justify-between {% if item.bought %}line-through{% endif %}">
+                          class="item-label font-jua mx-2 cursor-pointer text-xl flex-grow flex items-center justify-between {% if item.bought %}line-through{% endif %}"
+                          x-bind:class="{ 'line-through': checked }"
+                          x-on:click="editing = true">
                       <span class="text-2xl" x-text="name">
                         {% if item.ingredient %}
                           {{ item.ingredient.name }}
@@ -87,14 +92,15 @@
                         hx-post="{% url 'Kitchen:delete_shopping_item' item.id %}"
                         hx-target="closest li"
                         hx-swap="outerHTML"
-                        x-on:click="if ($el.closest('li').querySelector('input[type=checkbox]').checked) bought--">
+                        x-on:click="if (checked) bought--">
                       ✖
                     </c-button>
                   </div>
                   <form class="edit-mode hidden flex flex-col md:flex-row gap-2"
                         hx-post="{% url 'Kitchen:update_shopping_item' item.id %}"
                         hx-trigger="change, submit"
-                        hx-swap="none">
+                        hx-swap="none"
+                        x-bind:class="{ hidden: !editing }">
                     <c-form-field type="text" name="item" x-model="name"
                                   value="{% if item.ingredient %}{{ item.ingredient.name }}{% else %}{{ item.custom_name }}{% endif %}" />
                     <c-form-field type="number" name="quantity" x-model="quantity" value="{{ item.quantity|unlocalize }}" />
@@ -105,7 +111,7 @@
                         hx-post="{% url 'Kitchen:delete_shopping_item' item.id %}"
                         hx-target="closest li"
                         hx-swap="outerHTML"
-                        x-on:click="if ($el.closest('li').querySelector('input[type=checkbox]').checked) bought--">
+                        x-on:click="if (checked) bought--">
                       ✖
                     </c-button>
                   </form>
