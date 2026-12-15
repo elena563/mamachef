@@ -29,7 +29,8 @@
       <select name="{{ name }}"
               {% if id %}id="{{ id }}"{% endif %}
               class="{{ class }} w-full px-3 py-2 bg-gray-50 border-3 border-blue-mama rounded-md focus:outline-none focus:ring-3 focus:ring-blue-mama focus:border-transparent"
-              {% if required == "True" %}required{% endif %}>
+              {% if required == "True" %}required{% endif %} 
+              {{ attrs }}>
         {% for option in choices %}
           <option value="{{ option.value|default:option }}" 
             {% if value == option.value|default:option %}selected{% endif %}>

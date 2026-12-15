@@ -11,14 +11,23 @@
  {% endblock %}
 
 {% block content %}
-  <div class="max-w-4xl mx-auto px-4 py-8 mt-6 bg-beige-mama border-4 border-yellow-mama rounded-3xl">
+  <div class="max-w-4xl mx-auto px-4 py-8 mt-6 bg-beige-mama border-4 border-yellow-mama rounded-3xl"
+       x-data="{ bought: {{ bought_items|length }}, editingName: false, name: '{{ shopping_list.name|escapejs }}' }">
       {% csrf_token %}
-      <h1 id="listName" class="text-3xl font-bold mt-4 mb-6 cursor-pointer">{{ shopping_list.name }}</h1>
+      <h1 id="listName" class="text-3xl font-bold mt-4 mb-6 cursor-pointer"
+          x-bind:class="{ hidden: editingName }"
+          x-text="name"
+          x-on:click="editingName = true; $nextTick(() => $refs.nameInput.focus())">{{ shopping_list.name }}</h1>
       <c-form-field name="list_name" type="text" class="hidden mt-4 mb-6"
                     value="{{ shopping_list.name }}"
                     hx-post="{% url 'Kitchen:rename_shopping_list' %}"
                     hx-trigger="change"
-                    hx-swap="none" />
+                    hx-swap="none"
+                    x-bind:class="{ hidden: !editingName }"
+                    x-model="name"
+                    x-ref="nameInput"
+                    x-on:blur="editingName = false; if (!name.trim()) name = 'Untitled List'"
+                    x-on:keydown.enter.prevent="$el.blur()"  />
       <div class="flex flex-col md:flex-row justify-between gap-4 mb-6">
         <div class="flex gap-4">
         </div>
@@ -28,7 +37,7 @@
           </c-button>
           <c-button class='remove_bought_btn' type="button" variant="success"
                     hx-post="{% url 'Kitchen:delete_bought_items' %}"
-                    disabled="{% if not bought_items %}True{% endif %}">
+                    x-bind:disabled="bought === 0">
           {% trans 'Delete Bought Items' %}</c-button>
           <c-button class='clear_btn' type="button" variant="primary"
                     hx-post="{% url 'Kitchen:clear_shopping_list' %}"
@@ -42,6 +51,13 @@
           <ul class="grid gap-4 md:grid-cols-2 mb-6">
             {% for item in shopping_list.items.all %}
               <li class="item-cont bg-medium-blue rounded-xl p-4 {% if item.bought %}bought{% endif %}"
+                  x-data="{ editing: false,
+                    name: '{% if item.ingredient %}{{ item.ingredient.name|escapejs }}{% else %}{{ item.custom_name|escapejs }}{% endif %}',
+                    quantity: '{{ item.quantity|default_if_none:''|unlocalize }}',
+                    unit: '{{ item.unit|default_if_none:''|escapejs }}'
+                  }"
+                  x-on:click.outside="editing = false"
+                  x-on:keydown.escape="editing = false"
                   data-item-id="{{ item.id }}">
                   <div class="view-mode flex justify-between items-center">
                     <c-form-field class='item-checkbox'
@@ -52,22 +68,26 @@
                                   hx-post="{% url 'Kitchen:toggle_item_bought' item.id %}"
                                   hx-vals='js:{bought: event.target.checked}'
                                   hx-swap="none"
+                                  x-on:click="bought = event.target.checked ? bought + 1 : bought - 1"
                                   />
                     <span style="color: var(--color-dark-gray)"
                           class="item-label font-jua mx-2 cursor-pointer text-xl flex-grow flex items-center justify-between {% if item.bought %}line-through{% endif %}">
-                      <span class="text-2xl">
+                      <span class="text-2xl" x-text="name">
                         {% if item.ingredient %}
                           {{ item.ingredient.name }}
                         {% else %}
                           {{ item.custom_name }}
                         {% endif %}
                       </span>
-                      {% if item.quantity %}{{ item.quantity|default_if_none:""|floatformat }} {{ item.unit }}{% endif %}
+                      <span x-show="quantity" x-text="(Number(quantity) || '') + ' ' + unit">
+                        {% if item.quantity %}{{ item.quantity|default_if_none:""|floatformat }} {{ item.unit }}{% endif %}
+                      </span>
                     </span>
                     <c-button type="button" variant="secondary"
                         hx-post="{% url 'Kitchen:delete_shopping_item' item.id %}"
                         hx-target="closest li"
-                        hx-swap="outerHTML">
+                        hx-swap="outerHTML"
+                        x-on:click="if ($el.closest('li').querySelector('input[type=checkbox]').checked) bought--">
                       ✖
                     </c-button>
                   </div>
@@ -75,18 +95,17 @@
                         hx-post="{% url 'Kitchen:update_shopping_item' item.id %}"
                         hx-trigger="change, submit"
                         hx-swap="none">
-                    <c-form-field type="text"
-                                  name="item"
+                    <c-form-field type="text" name="item" x-model="name"
                                   value="{% if item.ingredient %}{{ item.ingredient.name }}{% else %}{{ item.custom_name }}{% endif %}" />
-                    <c-form-field type="number" name="quantity" value="{{ item.quantity|unlocalize }}" />
-                    <c-form-field type="select"
-                                  name="unit"
+                    <c-form-field type="number" name="quantity" x-model="quantity" value="{{ item.quantity|unlocalize }}" />
+                    <c-form-field type="select" name="unit" x-model="unit"
                                   :choices="unit_choices"
                                   value="{{ item.unit }}" />
                     <c-button type="button" variant="secondary"
                         hx-post="{% url 'Kitchen:delete_shopping_item' item.id %}"
                         hx-target="closest li"
-                        hx-swap="outerHTML">
+                        hx-swap="outerHTML"
+                        x-on:click="if ($el.closest('li').querySelector('input[type=checkbox]').checked) bought--">
                       ✖
                     </c-button>
                   </form>

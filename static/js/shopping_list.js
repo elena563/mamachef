@@ -2,31 +2,7 @@ document.body.addEventListener('htmx:responseError', (e) => {
   alert(e.detail.xhr.responseText);
 });
 
-function updateDisabledBtn(btn, items) {
-  const isEmpty = items.length === 0;
-
-  btn.classList.toggle('opacity-50', isEmpty);
-  btn.classList.toggle('cursor-not-allowed', isEmpty);
-  btn.classList.toggle('cursor-pointer', !isEmpty);
-}
-
 document.addEventListener('DOMContentLoaded', () => {
-  const listName = document.getElementById('listName');
-  const listNameInput = document.querySelector('input[name="list_name"]');
-  if (listName && listNameInput) {
-    listName.addEventListener('click', () => {
-      listName.classList.add('hidden');
-      listNameInput.classList.remove('hidden');
-      listNameInput.focus();
-    });
-    listNameInput.addEventListener('blur', () => {
-      listNameInput.classList.add('hidden');
-      listName.textContent = listNameInput.value || 'Untitled List';
-      listName.classList.remove('hidden');
-    });
-  }
-
-  const removeBoughtBtn = document.querySelector('.remove_bought_btn');
   const items = document.querySelectorAll('.item-cont');
 
   items.forEach((item) => {
@@ -39,14 +15,9 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     const checkbox = item.querySelector('.item-checkbox');
-    checkbox.addEventListener('change', async () => {
+    checkbox.addEventListener('change', () => {
       item.classList.toggle('bought', checkbox.checked);
       label.classList.toggle('line-through', checkbox.checked);
-
-      // if there's at least one bought item, remove bought btn enabled
-      const boughtItems = document.querySelectorAll('.item-cont.bought');
-      removeBoughtBtn.disabled = boughtItems.length === 0;
-      updateDisabledBtn(removeBoughtBtn, boughtItems);
     });
   });
 });
