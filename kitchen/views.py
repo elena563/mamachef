@@ -1,3 +1,5 @@
+import json
+
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -67,6 +69,13 @@ preparation_time_ranges = [
 # pages
 
 
+def favorite_ids_for(user):
+    if not user.is_authenticated:
+        return set()
+    profile, _ = UserProfile.objects.get_or_create(user=user)
+    return set(profile.favorite_recipes.values_list("pk", flat=True))
+
+
 def home(request):
     recipes = Recipe.objects.all().order_by("-created_at")[:6]
     meat_recipes = Recipe.objects.filter(category="Meat")[:3]
@@ -80,6 +89,7 @@ def home(request):
             "meat_recipes": meat_recipes,
             "pasta_recipes": pasta_recipes,
             "dessert_recipes": dessert_recipes,
+            "favorite_ids": favorite_ids_for(request.user),
         },
     )
 
@@ -119,6 +129,7 @@ def recipes(request):
             "selected_cooking_method": request.GET.get("cooking_method", "all"),
             "selected_preparation_time": request.GET.get("preparation_time", "all"),
             "selected_category": request.GET.get("category", "all"),
+            "favorite_ids": favorite_ids_for(request.user),
         },
     )
 
@@ -168,6 +179,7 @@ def profile(request):
             "uform": uform,
             "pform": pform,
             "profile": profile_obj,
+            "favorite_ids": set(profile_obj.favorite_recipes.values_list("pk", flat=True)),
         },
     )
 
@@ -460,16 +472,22 @@ def recipe_delete(request, pk):
 
 @login_required
 @require_POST
-def add_to_favorites(request, pk):
+def toggle_favorites(request, pk):
     user_profile, _ = UserProfile.objects.get_or_create(user=request.user)
     recipe = get_object_or_404(Recipe, pk=pk)
-    if recipe in user_profile.favorite_recipes.all():
+    if user_profile.favorite_recipes.filter(pk=recipe.pk).exists():
         user_profile.favorite_recipes.remove(recipe)
         favorited = False
     else:
         user_profile.favorite_recipes.add(recipe)
         favorited = True
-    return JsonResponse({"success": True, "favorited": favorited})
+    response = HttpResponse(status=200)
+    response["HX-Trigger"] = json.dumps(
+        {
+            "favorite-toggled": {"id": recipe.pk, "favorited": favorited},
+        }
+    )
+    return response
 
 
 @login_required

@@ -1,25 +1,7 @@
-document.addEventListener('submit', async (event) => {
-  const form = event.target.closest('[data-favorite-form]');
-  if (!form) return;
-  event.preventDefault();
-
-  const recipeId = form.dataset.recipeId;
-  const token = form.querySelector('input[name="csrfmiddlewaretoken"]').value;
-
-  try {
-    const res = await fetch(form.action, {
-      method: 'POST',
-      headers: { 'X-CSRFToken': token },
-      credentials: 'same-origin',
-    });
-    const data = await res.json();
-    if (!data.success) return;
-
-    setFavoritesState(recipeId, data.favorited);
-    syncFavoritesGrid(recipeId, data.favorited, form);
-  } catch (err) {
-    console.error(err);
-  }
+document.addEventListener('favorite-toggled', (event) => {
+  const { id, favorited } = event.detail;
+  setFavoritesState(id, favorited);
+  syncFavoritesGrid(id, favorited);
 });
 
 function setFavoritesState(recipeId, favorited) {
@@ -29,7 +11,7 @@ function setFavoritesState(recipeId, favorited) {
   });
 }
 
-function syncFavoritesGrid(recipeId, favorited, form) {
+function syncFavoritesGrid(recipeId, favorited) {
   const grid = document.getElementById('favorites-grid');
   if (!grid) return;
 
@@ -38,9 +20,11 @@ function syncFavoritesGrid(recipeId, favorited, form) {
 
   if (favorited) {
     if (!existing) {
-      const source = form.closest('[data-favorite-card]');
+      const source = document.querySelector(`[data-favorite-card][data-recipe-id="${recipeId}"]`);
       if (source) {
-        grid.appendChild(source.cloneNode(true));
+        const clone = source.cloneNode(true);
+        grid.appendChild(clone);
+        htmx.process(clone);
       }
     }
   } else if (existing) {
