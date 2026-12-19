@@ -66,7 +66,9 @@ def filter_recipes(
     if ingredients:
         ingredient_query = Q()
         for ingredient in ingredients:
-            ingredient_query |= Q(ingredients__ingredient__name__iexact=ingredient)
+            ingredient_query |= Q(ingredients__ingredient__name_en__icontains=ingredient) | Q(
+                ingredients__ingredient__name_it__icontains=ingredient
+            )
         recipes = (
             recipes.filter(ingredient_query)
             .annotate(num_ingredients=Count("ingredients__ingredient"))

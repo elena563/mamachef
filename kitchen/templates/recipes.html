@@ -17,7 +17,11 @@
         {% endif %}
       </div>
       <div>
-        <form method="get" class="mb-6">
+        <form method="get" class="mb-6"
+            hx-get="{% url 'Kitchen:recipes' %}"
+            hx-target="#recipe-list" hx-push-url="true"
+            hx-select="#recipe-list" hx-swap="outerHTML"
+            hx-trigger="change, submit, chip-change, input changed delay:300ms from:input[name='q']">
           <div class="flex flex-col md:flex-row gap-4 items-start">
             <div class="flex-1 w-full">
               <c-search-bar placeholder="{% trans 'Search recipes...' %}" name="q" value="{{ search_query }}" />
@@ -32,7 +36,7 @@
             </div>
           </div>
           <div class='flex flex-col-reverse sm:flex-row w-full gap-4 mt-4 justify-between items-start'>
-            <c-chip-input name="ingredients" placeholder="{% trans 'Add ingredient...' %}" />
+            <c-chip-input name="ingredients" :items="ingredients" placeholder="{% trans 'Add ingredient...' %}" />
             <div class="flex flex-col sm:flex-row w-full gap-4 mb-0 justify-end">
               <c-form-field type="select"
                             name="difficulty"
@@ -50,7 +54,6 @@
                             name="category"
                             :choices="category_choices"
                             :value="selected_category" />
-              <!-- category filter -->
             </div>
           </div>
           <c-button type="submit" variant="primary" class="block sm:hidden">
@@ -65,7 +68,12 @@
 {% block extra_js %}<script src="{% static 'js/favorites.js' %}" defer></script>{% endblock %}
 {% block content %}
   <div class="mb-8">
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" id="recipe-list">
+      {% if recipes|length == 0 %}
+        <div class="col-span-full text-center py-8">
+          <p class="text-lg">{% trans 'No recipes found.' %}</p>
+        </div>
+      {% endif %}
       {% for recipe in recipes %}<c-recipe-card recipe = recipe />{% endfor %}
     </div>
   </div>

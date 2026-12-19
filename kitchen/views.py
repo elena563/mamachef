@@ -120,6 +120,7 @@ def recipes(request):
         "recipes.html",
         {
             "recipes": recipes,
+            "ingredients": ingredients,
             "search_query": search_query,
             "difficulty_levels": difficulty_levels,
             "cooking_method_choices": cooking_method_choices,
